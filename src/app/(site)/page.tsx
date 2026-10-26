@@ -129,7 +129,7 @@ export default async function HomePage() {
           className="aspect-video w-full"
         >
           <source
-            src={`${process.env.MEDIA_ORIGIN}/wp-content/uploads/2026/04/2026-04-04-201337262-v2.mp4#t=0`}
+            src="/wp-content/uploads/2026/04/2026-04-04-201337262-v2.mp4#t=0"
           />
         </video>
       </Container>
