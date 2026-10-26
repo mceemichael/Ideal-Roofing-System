@@ -7,7 +7,12 @@
   "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
   "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "ideal-roofing-system" }],
   "images": { "binding": "IMAGES" },
+  "kv_namespaces": [{ "binding": "NEXT_INC_CACHE_KV", "id": "e7fc6183e3954b7fa90384637c1ab306" }],
+  "d1_databases": [{ "binding": "NEXT_TAG_CACHE_D1", "database_name": "ideal-roofing-next-tag-cache", "database_id": "350d4cf2-a7d6-4db7-b9d5-ada8dac5be11" }],
+  "workers_dev": true,
   "vars": {
+    "NEXT_PUBLIC_SANITY_API_VERSION": "2024-10-01",
+    "NEXT_PUBLIC_STUDIO_URL": "https://ideal-roofing-system.sanity.studio",
     "NEXT_PUBLIC_SANITY_PROJECT_ID": "t7v0sjij",
     "NEXT_PUBLIC_SANITY_DATASET": "production",
     "NEXT_PUBLIC_SITE_URL": "https://idealroofingsystem.com"
