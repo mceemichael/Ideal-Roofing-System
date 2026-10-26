@@ -12,6 +12,7 @@
   "workers_dev": true,
   "vars": {
     "NEXT_PUBLIC_SANITY_API_VERSION": "2024-10-01",
+    "MEDIA_ORIGIN": "https://fdrdrwf4bhxxjwaq.public.blob.vercel-storage.com",
     "NEXT_PUBLIC_STUDIO_URL": "https://ideal-roofing-system.sanity.studio",
     "NEXT_PUBLIC_SANITY_PROJECT_ID": "t7v0sjij",
     "NEXT_PUBLIC_SANITY_DATASET": "production",
