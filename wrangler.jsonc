@@ -1,0 +1,15 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "ideal-roofing-system",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-10-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "ideal-roofing-system" }],
+  "images": { "binding": "IMAGES" },
+  "vars": {
+    "NEXT_PUBLIC_SANITY_PROJECT_ID": "t7v0sjij",
+    "NEXT_PUBLIC_SANITY_DATASET": "production",
+    "NEXT_PUBLIC_SITE_URL": "https://idealroofingsystem.com"
+  }
+}

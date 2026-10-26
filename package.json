@@ -28,6 +28,7 @@
     "styled-components": "^6.1.13"
   },
   "devDependencies": {
+    "@opennextjs/cloudflare": "^1.20.13",
     "@portabletext/block-tools": "^1.0.0",
     "@types/node": "^22.10.0",
     "@types/react": "^19.0.0",
@@ -37,7 +38,8 @@
     "postcss": "^8.4.49",
     "sax": "^1.4.1",
     "tailwindcss": "^3.4.17",
-    "typescript": "^5.7.2"
+    "typescript": "^5.7.2",
+    "wrangler": "^4.153.0"
   },
   "allowScripts": {
     "sharp@0.34.5": true,
