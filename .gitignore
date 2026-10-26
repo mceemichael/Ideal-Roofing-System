@@ -28,3 +28,5 @@ _folder-upload-map.json
 .open-next
 .wrangler
 .dev.vars
+studio/.sanity
+studio/dist

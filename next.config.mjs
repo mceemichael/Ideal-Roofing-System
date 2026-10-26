@@ -11,6 +11,9 @@ import { redirects } from './src/lib/redirects.js'
 const MEDIA_ORIGIN =
   process.env.MEDIA_ORIGIN || 'https://idealroofingsystem.com'
 
+const STUDIO_URL =
+  process.env.NEXT_PUBLIC_STUDIO_URL || 'https://ideal-roofing-system.sanity.studio'
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
@@ -45,7 +48,14 @@ const nextConfig = {
   },
 
   async redirects() {
-    return redirects
+    return [
+      // Studio now lives on Sanity's free hosting so the Cloudflare Worker
+      // stays under 3 MB. Temporary (307) so the old /studio bookmark works
+      // without search engines treating it as a permanent move.
+      { source: '/studio', destination: STUDIO_URL, permanent: false },
+      { source: '/studio/:path*', destination: STUDIO_URL + '/:path*', permanent: false },
+      ...redirects,
+    ]
   },
 
   async rewrites() {

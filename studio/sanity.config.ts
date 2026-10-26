@@ -2,12 +2,15 @@ import { defineConfig } from 'sanity'
 import { structureTool } from 'sanity/structure'
 import { visionTool } from '@sanity/vision'
 import { CommentIcon, SearchIcon } from '@sanity/icons'
-import { apiVersion, dataset, projectId } from './sanity/env'
-import { schemaTypes } from './sanity/schemas'
-import { SeoScoreBadge } from './sanity/components/SeoScoreBadge'
-import { SeoScorePanel } from './sanity/components/SeoScorePanel'
-import { SeoOverviewTool } from './sanity/tools/SeoOverviewTool'
-import { PublishWithTimestamp } from './sanity/actions/publishWithTimestamp'
+// Public IDs (not secrets). Standalone Studio hosted on *.sanity.studio.
+const projectId = process.env.SANITY_STUDIO_PROJECT_ID || 't7v0sjij'
+const dataset = process.env.SANITY_STUDIO_DATASET || 'production'
+const apiVersion = '2024-10-01'
+import { schemaTypes } from '../sanity/schemas'
+import { SeoScoreBadge } from '../sanity/components/SeoScoreBadge'
+import { SeoScorePanel } from '../sanity/components/SeoScorePanel'
+import { SeoOverviewTool } from '../sanity/tools/SeoOverviewTool'
+import { PublishWithTimestamp } from '../sanity/actions/publishWithTimestamp'
 
 // Adds a "SEO Analysis" tab (see SeoScorePanel) next to the normal editing
 // form for a single document type, keeping the plain S.documentTypeListItem
@@ -36,7 +39,6 @@ function documentTypeWithSeoView(S: any, type: string, title: string) {
 export default defineConfig({
   name: 'ideal-roofing-system',
   title: 'Ideal Roofing System',
-  basePath: '/studio',
   projectId,
   dataset,
   plugins: [
