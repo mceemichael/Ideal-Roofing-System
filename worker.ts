@@ -34,7 +34,15 @@ async function serveRange(req: Request, env: Env): Promise<Response> {
 
 export default {
   async fetch(req: Request, env: Env, ctx: unknown) {
-    const { pathname } = new URL(req.url)
+    const url = new URL(req.url)
+    const { pathname } = url
+    // Match Vercel's domain redirect: www -> apex, 301, path + query kept.
+    if (url.hostname === 'www.idealroofingsystem.com') {
+      url.hostname = 'idealroofingsystem.com'
+      url.protocol = 'https:'
+      url.port = ''
+      return Response.redirect(url.toString(), 301)
+    }
     if (pathname.startsWith('/wp-content/uploads/') && /\.(mp4|webm|mov)$/i.test(pathname)) {
       return serveRange(req, env)
     }
