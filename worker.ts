@@ -41,6 +41,8 @@ async function serveRange(req: Request, env: Env): Promise<Response> {
  */
 const FRESH_SECS = 300
 const MAX_SECS = 60 * 60 * 24
+// Bump to invalidate every edge-cached page (e.g. after a layout change).
+const EDGE_VERSION = 'v2'
 const TS_HEADER = 'x-edge-cached-at'
 
 function edgeCacheable(req: Request, url: URL): boolean {
@@ -57,7 +59,7 @@ function edgeCacheable(req: Request, url: URL): boolean {
 
 function edgeKey(req: Request, url: URL): Request {
   const accept = req.headers.get('accept') || ''
-  const variant = p_isImage(url.pathname) ? (accept.includes('image/avif') ? 'avif' : accept.includes('image/webp') ? 'webp' : 'raw') : 'x'
+  const variant = EDGE_VERSION + ':' + (p_isImage(url.pathname) ? (accept.includes('image/avif') ? 'avif' : accept.includes('image/webp') ? 'webp' : 'raw') : 'x')
   const k = new URL(url.toString())
   k.searchParams.set('__edge', variant)
   return new Request(k.toString(), { method: 'GET' })
