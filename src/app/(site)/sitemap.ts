@@ -51,15 +51,33 @@ type MediaData = {
   pages: Array<{ slug: string; images?: MediaImage[] }>
 }
 
-// Pricelist pages are the commercial core and change most often.
-const HIGH_PRIORITY = new Set([
-  'price-of-aluminium-roofing-sheets-in-2026',
-  'price-of-stone-coated-gerard-in-lagos-2025',
-  'price-of-pvc-rain-gutter-water-collector',
-  'price-of-alu-zinc-in-lagos',
+// Price-list pages are the most important pages on the site (owner, 16 Nov
+// 2026): every one is listed at priority 1.0, weekly. Includes the two
+// category-archive price lists.
+const PRICELIST_SLUGS = new Set([
   'pricelist',
-  'roof-area-calculator',
+  'stone-coated-pricelist',
+  'aluminium-pricelist',
+  'price-of-stone-coated-gerard-in-lagos-2025',
+  'price-of-aluminium-roofing-sheets-in-2026',
+  'price-of-alu-zinc-in-lagos',
+  'price-of-pvc-rain-gutter-water-collector',
+  'ideal-roof-paint-price-list',
+  'aluminium-roofing-sheets-types-grades-price',
 ])
+
+// Other commercial tools that change often.
+const HIGH_PRIORITY = new Set(['roof-area-calculator'])
+
+function prio(slug: string, fallback: number): number {
+  return PRICELIST_SLUGS.has(slug) ? 1.0 : HIGH_PRIORITY.has(slug) ? 0.9 : fallback
+}
+function freq(slug: string, fallback: 'weekly' | 'monthly'): 'weekly' | 'monthly' {
+  return PRICELIST_SLUGS.has(slug) || HIGH_PRIORITY.has(slug) ? 'weekly' : fallback
+}
+
+// Category archives that are real price-list pages (not thin listings).
+const MONEY_CATEGORY_SLUGS = new Set(['stone-coated-pricelist', 'aluminium-pricelist'])
 
 function when(...values: Array<string | undefined>): Date {
   for (const v of values) {
@@ -130,8 +148,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     entries.push({
       url: absoluteUrl('/' + p.slug + '/'),
       lastModified: when(p.updatedAt),
-      changeFrequency: 'monthly',
-      priority: HIGH_PRIORITY.has(p.slug) ? 0.9 : 0.7,
+      changeFrequency: freq(p.slug, 'monthly'),
+      priority: prio(p.slug, 0.7),
       ...(images.length ? { images } : {}),
     })
   }
@@ -144,8 +162,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     entries.push({
       url: absoluteUrl('/' + p.slug + '/'),
       lastModified: when(p.updatedAt, p.publishedAt),
-      changeFrequency: HIGH_PRIORITY.has(p.slug) ? 'weekly' : 'monthly',
-      priority: HIGH_PRIORITY.has(p.slug) ? 0.9 : 0.6,
+      changeFrequency: freq(p.slug, 'monthly'),
+      priority: prio(p.slug, 0.6),
       ...(images.length ? { images } : {}),
       // Replaces the old video-sitemap.xml.
       ...(m?.videoUrl
@@ -169,13 +187,26 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // Search Console (16 Nov 2026) showed ~60 of these thin listing URLs
   // soaking up crawl attention while 15 real articles sat "Discovered – not
   // indexed". Tag, author and pagination templates are noindex, follow;
-  // category archives still resolve and stay crawlable via links.
+  // category archives stay indexable; the price-list ones are re-added below.
   entries.push({
     url: absoluteUrl('/blogs-and-projects/'),
     lastModified: new Date(),
     changeFrequency: 'weekly',
     priority: 0.8,
   })
+
+  // Category archives that act as money pages (price lists) stay listed.
+  // The rest (/blogs/, /projectsblog/, /quotation/, /pvc/) are thin post
+  // listings with no unique copy and remain out (decision 16 Nov 2026).
+  for (const c of data.categories || []) {
+    if (!c.slug || !MONEY_CATEGORY_SLUGS.has(c.slug)) continue
+    entries.push({
+      url: absoluteUrl('/' + c.slug + '/'),
+      lastModified: when(c.updatedAt),
+      changeFrequency: 'weekly',
+      priority: prio(c.slug, 0.8),
+    })
+  }
 
   // Note: /search/ is deliberately absent. It is noindex — search result
   // pages are the textbook case of low-value crawlable URLs.

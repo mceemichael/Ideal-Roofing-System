@@ -42,7 +42,7 @@ async function serveRange(req: Request, env: Env): Promise<Response> {
 const FRESH_SECS = 300
 const MAX_SECS = 60 * 60 * 24
 // Bump to invalidate every edge-cached page (e.g. after a layout change).
-const EDGE_VERSION = 'v4'
+const EDGE_VERSION = 'v6'
 const TS_HEADER = 'x-edge-cached-at'
 
 function edgeCacheable(req: Request, url: URL): boolean {
