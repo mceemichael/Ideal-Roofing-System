@@ -1,6 +1,7 @@
 import type { MetadataRoute } from 'next'
 import { site, POSTS_PER_PAGE } from '@/lib/site'
 import { absoluteUrl } from '@/lib/seo'
+import { escapeSitemapXmlText } from '@/lib/sitemap-xml'
 import { imageSrc } from '../../../sanity/image'
 import { sanityFetch } from '../../../sanity/client'
 import { sitemapQuery, sitemapMediaQuery } from '../../../sanity/queries'
@@ -81,7 +82,8 @@ function imageUrls(images?: MediaImage[]): string[] {
     // keeps the sitemap small enough to parse quickly.
     if (urls.size >= 20) break
   }
-  return [...urls]
+  // Next 15 interpolates image/video text directly into its XML.
+  return [...urls].map(escapeSitemapXmlText)
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
@@ -150,10 +152,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         ? {
             videos: [
               {
-                title: m.title || p.slug,
-                thumbnail_loc: images[0] || absoluteUrl(site.logo).replace(/\/$/, ''),
-                description: m.excerpt || m.title || p.slug,
-                content_loc: m.videoUrl,
+                title: escapeSitemapXmlText(m.title || p.slug),
+                thumbnail_loc: images[0] || escapeSitemapXmlText(absoluteUrl(site.logo).replace(/\/$/, '')),
+                description: escapeSitemapXmlText(m.excerpt || m.title || p.slug),
+                content_loc: escapeSitemapXmlText(m.videoUrl),
                 publication_date: m.publishedAt,
               },
             ],
@@ -213,5 +215,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // Note: /search/ is deliberately absent. It is noindex — search result
   // pages are the textbook case of low-value crawlable URLs.
 
-  return entries
+  // One entry per URL. A post and a page can share a slug (privacy-policy),
+  // and the Sanity page blogs-and-projects repeats the blog index entry.
+  const seen = new Set<string>()
+  return entries.filter((e) => (seen.has(e.url) ? false : (seen.add(e.url), true)))
 }

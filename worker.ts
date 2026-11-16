@@ -59,7 +59,9 @@ function edgeCacheable(req: Request, url: URL): boolean {
 
 function edgeKey(req: Request, url: URL): Request {
   const accept = req.headers.get('accept') || ''
-  const variant = EDGE_VERSION + ':' + (p_isImage(url.pathname) ? (accept.includes('image/avif') ? 'avif' : accept.includes('image/webp') ? 'webp' : 'raw') : 'x')
+  // Refresh only the sitemap cache after the XML escaping repair.
+  const cacheVersion = EDGE_VERSION + (url.pathname === '/sitemap.xml' ? ':xml-escaped-v1' : '')
+  const variant = cacheVersion + ':' + (p_isImage(url.pathname) ? (accept.includes('image/avif') ? 'avif' : accept.includes('image/webp') ? 'webp' : 'raw') : 'x')
   const k = new URL(url.toString())
   k.searchParams.set('__edge', variant)
   return new Request(k.toString(), { method: 'GET' })

@@ -60,6 +60,28 @@ export function absoluteUrl(path: string): string {
   return base + (clean.endsWith('/') ? clean : clean + '/')
 }
 
+/**
+ * A canonical override from Sanity is only trusted when it is a real absolute
+ * http(s) URL with a proper host name. Two WordPress imports carried Rank Math
+ * values like "http://NINE%20FACTORS..." (a title, not a URL). Next resolved
+ * those against the site URL, so the pages declared /http:/NINE%20.../ as
+ * their canonical: a 404 page with a noindex tag. Anything malformed falls
+ * back to the page's own URL.
+ */
+export function safeCanonical(value: string | null | undefined, path: string): string {
+  const self = absoluteUrl(path)
+  if (!value) return self
+  try {
+    const u = new URL(value.trim())
+    if ((u.protocol === 'https:' || u.protocol === 'http:') && /^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(u.hostname)) {
+      return u.toString()
+    }
+  } catch {
+    // fall through
+  }
+  return self
+}
+
 type SeoInput = {
   title?: string | null
   description?: string | null
@@ -98,7 +120,7 @@ export function buildMetadata({
 }: BuildMetadataArgs): Metadata {
   const finalTitle = seo?.title || title
   const finalDescription = seo?.description || description || site.description
-  const canonical = seo?.canonicalUrl || absoluteUrl(path)
+  const canonical = safeCanonical(seo?.canonicalUrl, path)
 
   const ogImageUrl =
     imageSrc(seo?.ogImage, 1200) ||
