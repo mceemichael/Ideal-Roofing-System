@@ -2,7 +2,7 @@ import { notFound } from 'next/navigation'
 import type { Metadata } from 'next'
 import { sanityFetch } from '../../../../../sanity/client'
 import { tagBySlugQuery, allTagSlugsQuery } from '../../../../../sanity/queries'
-import { buildMetadata } from '@/lib/seo'
+import { buildMetadata, NOINDEX_ROBOTS } from '@/lib/seo'
 import { site } from '@/lib/site'
 import { breadcrumbSchema, graph, organizationSchema, websiteSchema } from '@/lib/schema'
 import Container from '@/components/Container'
@@ -32,7 +32,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const postCount = (tag.posts || []).length
   const articleWord = postCount === 1 ? 'article' : 'articles'
 
-  return buildMetadata({
+  // Thin taxonomy archive: keep it out of the index but let Google follow
+  // through to the posts (Search Console plan, 16 Nov 2026).
+  return {
+    ...buildMetadata({
     path: '/tag/' + slug + '/',
     // The layout applies no title suffix (matches live WordPress posts/pages);
     // archive titles build their own, matching live WordPress archive titles.
@@ -42,7 +45,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       postCount + ' ' + articleWord + ' tagged ' + tag.title +
         ' — roofing prices, installation tips and buying guides from Ideal Roofing System, a Nigerian roofing company.',
     seo: tag.seo,
-  })
+    }),
+    robots: NOINDEX_ROBOTS,
+  }
 }
 
 export default async function TagPage({ params }: Props) {

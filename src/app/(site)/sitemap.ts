@@ -1,5 +1,5 @@
 import type { MetadataRoute } from 'next'
-import { site, POSTS_PER_PAGE } from '@/lib/site'
+import { site } from '@/lib/site'
 import { absoluteUrl } from '@/lib/seo'
 import { escapeSitemapXmlText } from '@/lib/sitemap-xml'
 import { imageSrc } from '../../../sanity/image'
@@ -164,53 +164,18 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     })
   }
 
-  // Blog index + its pagination, matching the WordPress URL shape.
-  const postCount = (data.posts || []).length
-  const totalPages = Math.max(1, Math.ceil(postCount / POSTS_PER_PAGE))
-  for (let i = 1; i <= totalPages; i++) {
-    entries.push({
-      url:
-        i === 1
-          ? absoluteUrl('/blogs-and-projects/')
-          : absoluteUrl('/blogs-and-projects/page/' + i + '/'),
-      lastModified: new Date(),
-      changeFrequency: 'weekly',
-      priority: i === 1 ? 0.8 : 0.4,
-    })
-  }
-
-  for (const c of data.categories || []) {
-    if (!c.slug) continue
-    entries.push({
-      url: absoluteUrl('/' + c.slug + '/'),
-      lastModified: when(c.updatedAt),
-      changeFrequency: 'weekly',
-      priority: 0.6,
-    })
-  }
-
-  for (const t of data.tags || []) {
-    if (!t.slug) continue
-    entries.push({
-      url: absoluteUrl('/tag/' + t.slug + '/'),
-      lastModified: when(t.updatedAt),
-      changeFrequency: 'monthly',
-      // Low but present. These are thin pages — 54 tags across 39 posts — and
-      // consolidating them is worth doing, but AFTER the migration settles,
-      // not during it. Removing them now would be a second variable.
-      priority: 0.3,
-    })
-  }
-
-  for (const a of data.authors || []) {
-    if (!a.slug) continue
-    entries.push({
-      url: absoluteUrl('/author/' + a.slug + '/'),
-      lastModified: new Date(),
-      changeFrequency: 'monthly',
-      priority: 0.3,
-    })
-  }
+  // Blog index only. Pagination (/blogs-and-projects/page/N/), category
+  // archives, tag archives and author archives are deliberately NOT listed:
+  // Search Console (16 Nov 2026) showed ~60 of these thin listing URLs
+  // soaking up crawl attention while 15 real articles sat "Discovered – not
+  // indexed". Tag, author and pagination templates are noindex, follow;
+  // category archives still resolve and stay crawlable via links.
+  entries.push({
+    url: absoluteUrl('/blogs-and-projects/'),
+    lastModified: new Date(),
+    changeFrequency: 'weekly',
+    priority: 0.8,
+  })
 
   // Note: /search/ is deliberately absent. It is noindex — search result
   // pages are the textbook case of low-value crawlable URLs.

@@ -855,8 +855,33 @@ async function PageView({ page, slug }: { page: any; slug: string }) {
 /* Category archive                                                    */
 /* ------------------------------------------------------------------ */
 
+/**
+ * Short "Related reading" links on the code-rendered pricelist archives, so
+ * buying guides that sit deep in the blog get a crawl path from the money
+ * pages (Search Console plan, 16 Nov 2026). Additions only.
+ */
+const CATEGORY_RELATED: Record<string, Array<{ href: string; label: string }>> = {
+  'stone-coated-pricelist': [
+    {
+      href: '/stone-coated-roofing-sheet-suppliers-in-nigeria/',
+      label: 'how to choose a stone-coated roofing tile supplier in Nigeria',
+    },
+    {
+      href: '/why-is-stone-coated-roofing-cheaper/',
+      label: 'why stone-coated roofing is cheaper in recent times',
+    },
+  ],
+  'aluminium-pricelist': [
+    {
+      href: '/aluminium-roofing-sheet-suppliers-in-nigeria/',
+      label: 'how to choose an aluminium roofing sheet supplier in Nigeria',
+    },
+  ],
+}
+
 function CategoryView({ category, slug }: { category: any; slug: string }) {
   const posts: PostCardData[] = category.posts || []
+  const related = CATEGORY_RELATED[slug] || []
   const crumbs = [
     { name: 'Home', path: '/' },
     { name: category.title, path: '/' + slug + '/' },
@@ -884,6 +909,21 @@ function CategoryView({ category, slug }: { category: any; slug: string }) {
             No posts in this category yet.
           </p>
         )}
+
+        {related.length ? (
+          <p className="mt-10 text-white/85">
+            Related reading:{' '}
+            {related.map((r, i) => (
+              <span key={r.href}>
+                {i > 0 ? (i === related.length - 1 ? ', and ' : ', ') : null}
+                <Link href={r.href} className="underline underline-offset-2 hover:text-white">
+                  {r.label}
+                </Link>
+              </span>
+            ))}
+            .
+          </p>
+        ) : null}
       </Container>
     </>
   )

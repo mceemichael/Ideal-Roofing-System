@@ -42,7 +42,7 @@ async function serveRange(req: Request, env: Env): Promise<Response> {
 const FRESH_SECS = 300
 const MAX_SECS = 60 * 60 * 24
 // Bump to invalidate every edge-cached page (e.g. after a layout change).
-const EDGE_VERSION = 'v3'
+const EDGE_VERSION = 'v4'
 const TS_HEADER = 'x-edge-cached-at'
 
 function edgeCacheable(req: Request, url: URL): boolean {
@@ -108,6 +108,46 @@ async function withEdgeCache(req: Request, env: Env, ctx: any): Promise<Response
   return out
 }
 
+/**
+ * One-off 301s for dead URLs Search Console keeps requesting (GSC 404 export,
+ * 16 Nov 2026). Matched on the decoded path, trailing slash optional. Kept in
+ * the Worker (not next.config redirects, which emit 308) so they answer with
+ * a true 301 before the edge cache or Next.js run.
+ */
+const LEGACY_301: Array<{ test: (p: string) => boolean; to: string }> = [
+  {
+    // Old broken Sanity canonical: /http:/STONE-COATED VS METCOPPO ROOFS/
+    test: (p) => /^\/https?:\/+stone-coated vs metcoppo roofs\/?$/i.test(p),
+    to: '/stone-coated-vs-metrocopo/',
+  },
+  {
+    test: (p) => /^\/price-of-stone-coated-gerard-in-lagos-2025\/shingle-stonecoat\/?$/.test(p),
+    to: '/price-of-stone-coated-gerard-in-lagos-2025/',
+  },
+  {
+    test: (p) =>
+      /^\/roofing-project-at-ifo-ogun-state-for-a-3-bedroom-flat-and-a-shop\/img-20220604-wa0020\/?$/.test(p),
+    to: '/roofing-project-at-ifo-ogun-state-for-a-3-bedroom-flat-and-a-shop/',
+  },
+  {
+    test: (p) => /^\/projects\/page\/2\/?$/.test(p),
+    to: '/projects/',
+  },
+]
+
+function legacyRedirect(url: URL): Response | null {
+  let decoded = url.pathname
+  try {
+    decoded = decodeURIComponent(url.pathname)
+  } catch {
+    /* malformed escape: match on the raw path */
+  }
+  for (const r of LEGACY_301) {
+    if (r.test(decoded)) return Response.redirect('https://idealroofingsystem.com' + r.to, 301)
+  }
+  return null
+}
+
 export default {
   async fetch(req: Request, env: Env, ctx: any) {
     const url = new URL(req.url)
@@ -119,6 +159,8 @@ export default {
       url.port = ''
       return Response.redirect(url.toString(), 301)
     }
+    const legacy = legacyRedirect(url)
+    if (legacy) return legacy
     if (pathname.startsWith('/wp-content/uploads/') && /\.(mp4|webm|mov)$/i.test(pathname)) {
       return serveRange(req, env)
     }

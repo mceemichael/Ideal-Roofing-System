@@ -24,7 +24,7 @@ export const DEFAULT_ROBOTS = {
   },
 }
 
-const NOINDEX_ROBOTS = {
+export const NOINDEX_ROBOTS = {
   index: false,
   follow: true,
   googleBot: { index: false, follow: true },
