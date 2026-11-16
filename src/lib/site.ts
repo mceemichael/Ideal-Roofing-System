@@ -92,6 +92,9 @@ export const site = {
 
   analytics: {
     gtmId: 'GTM-P4W26V5G',
+    // Second container added 2026-11-16. Both share one window.dataLayer;
+    // only the primary GoogleTagManager component initializes it.
+    gtmIds: ['GTM-P4W26V5G', 'GTM-WZK2PVVB'],
     adsenseHostAccount: 'ca-host-pub-2644536267352236',
   },
 
