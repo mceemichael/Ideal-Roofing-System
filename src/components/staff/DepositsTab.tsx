@@ -410,6 +410,15 @@ export default function DepositsTab({ refreshKey }: Props) {
                           </button>
                         </div>
                       ) : (
+                        <div className="space-x-1">
+                          {dep.amount_paid > 0 && (
+                            <a
+                              href={'/staff/receipts/?fromDeposit=' + encodeURIComponent(dep.id)}
+                              className="inline-block rounded border border-emerald-500 text-emerald-700 hover:bg-emerald-50 text-xs font-semibold px-2.5 py-1"
+                            >
+                              Issue Receipt
+                            </a>
+                          )}
                         <button
                           type="button"
                           onClick={() => {
@@ -422,6 +431,7 @@ export default function DepositsTab({ refreshKey }: Props) {
                         >
                           Update
                         </button>
+                        </div>
                       )}
                     </td>
                   </tr>

@@ -171,6 +171,7 @@ export default function StockApp({ initialUser }: { initialUser: SafeStaffUser }
               { href: '/staff/?tab=deposits', label: 'Deposits' },
               { href: '/staff/?tab=prices', label: 'Price List' },
               { href: '/staff/sales/', label: 'Sales' },
+              { href: '/staff/receipts/', label: 'Receipts' },
               { href: '/staff/?tab=users', label: 'Users' },
             ].map((l) => (
               <Link key={l.href} href={l.href} className="px-4 py-3 text-sm font-semibold whitespace-nowrap border-b-2 border-transparent text-slate-600 hover:text-slate-900">

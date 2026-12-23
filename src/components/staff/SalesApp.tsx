@@ -718,6 +718,12 @@ export default function SalesApp({ initialUser }: { initialUser: SafeStaffUser }
                 Stock
               </Link>
             )}
+            <Link
+              href="/staff/receipts/"
+              className="px-4 py-3 text-sm font-semibold whitespace-nowrap border-b-2 border-transparent text-slate-600 hover:text-slate-900"
+            >
+              Receipts
+            </Link>
           </div>
         </nav>
       </header>
@@ -956,6 +962,14 @@ export default function SalesApp({ initialUser }: { initialUser: SafeStaffUser }
                           >
                             Edit / Update Payment
                           </button>
+                        )}
+                        {!s.is_voided && (s.payment_state === 'Paid' || s.payment_state === 'Part Paid') && (
+                          <a
+                            href={'/staff/receipts/?fromSale=' + encodeURIComponent(s.id)}
+                            className="inline-block rounded-md border border-emerald-500 text-emerald-700 hover:bg-emerald-50 px-2 py-1 text-xs font-semibold mr-1"
+                          >
+                            Issue Receipt
+                          </a>
                         )}
                         <button
                           type="button"

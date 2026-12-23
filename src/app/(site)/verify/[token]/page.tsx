@@ -16,8 +16,8 @@ export const dynamic = 'force-dynamic'
 export const revalidate = 0
 
 export const metadata: Metadata = {
-  title: 'Verify Invoice — Ideal Roofing System',
-  description: 'Check whether a proforma invoice was issued by Ideal Roofing System.',
+  title: 'Verify Invoice or Receipt — Ideal Roofing System',
+  description: 'Check whether a proforma invoice or payment receipt was issued by Ideal Roofing System.',
   robots: {
     index: false,
     follow: false,
@@ -63,6 +63,48 @@ async function loadInvoice(token: string): Promise<PublicInvoice | null> {
   } catch {
     return null
   }
+}
+
+/** Only public-safe receipt columns: no customer phone, no staff IDs, no internal links. */
+interface PublicReceipt {
+  receipt_number: string
+  receipt_date: string
+  pi_number: string | null
+  customer_name: string
+  description: string
+  total_order_amount: number
+  amount_paid_now: number
+  total_paid_to_date: number
+  balance_remaining: number
+  payment_method: string
+  payment_status: 'PAID' | 'PART PAID'
+  is_voided: number
+  voided_at: string | null
+}
+
+async function loadReceipt(token: string): Promise<PublicReceipt | null> {
+  if (!isValidVerifyTokenFormat(token)) return null
+  try {
+    const db = await getStaffDb()
+    return await db
+      .prepare(
+        'SELECT receipt_number, receipt_date, pi_number, customer_name, description,' +
+          ' total_order_amount, amount_paid_now, total_paid_to_date, balance_remaining,' +
+          ' payment_method, payment_status, is_voided, voided_at' +
+          ' FROM receipts WHERE verify_token = ? LIMIT 1'
+      )
+      .bind(token)
+      .first<PublicReceipt>()
+  } catch {
+    return null
+  }
+}
+
+function formatNairaExact(amount: number): string {
+  const n = Number(amount)
+  const v = Number.isFinite(n) ? n : 0
+  const hasKobo = Math.abs(v - Math.round(v)) > 0.004
+  return '₦' + v.toLocaleString('en-NG', { minimumFractionDigits: hasKobo ? 2 : 0, maximumFractionDigits: 2 })
 }
 
 function OfficialContact() {
@@ -111,6 +153,8 @@ export default async function VerifyInvoicePage({
 
   const invoice = await loadInvoice(token)
   const state = getVerificationState(token, invoice)
+  // Not an invoice: check whether the token belongs to an official payment receipt.
+  const receipt = state === 'not_found' ? await loadReceipt(token) : null
 
   return (
     <div className="bg-slate-100 min-h-[60vh] py-8 px-4">
@@ -125,7 +169,7 @@ export default async function VerifyInvoicePage({
           />
           <div className="border-l border-white/30 pl-3">
             <div className="font-bold text-base sm:text-lg leading-tight tracking-wide">IDEAL ROOFING SYSTEM</div>
-            <div className="text-xs sm:text-sm font-semibold text-blue-100">Proforma Invoice Verification</div>
+            <div className="text-xs sm:text-sm font-semibold text-blue-100">{receipt ? 'Payment Receipt Verification' : 'Proforma Invoice Verification'}</div>
           </div>
         </div>
 
@@ -230,18 +274,71 @@ export default async function VerifyInvoicePage({
             </>
           )}
 
-          {state === 'not_found' && (
+          {state === 'not_found' && receipt && (
+                        <>
+              {receipt.is_voided ? (
+                <div className="rounded-lg border-2 border-red-600 bg-red-50 px-4 py-4 text-center">
+                  <div className="text-xl sm:text-2xl font-extrabold text-red-700">VOIDED RECEIPT</div>
+                  <div className="text-xs text-red-800 mt-1">
+                    This receipt was issued by Ideal Roofing System but has since been voided.
+                  </div>
+                </div>
+              ) : (
+                <div className="rounded-lg border-2 border-emerald-500 bg-emerald-50 px-4 py-4 text-center">
+                  <div className="text-xl sm:text-2xl font-extrabold text-emerald-700">
+                    ✓ Verified Official Receipt
+                  </div>
+                  <div className="text-xs text-emerald-800 mt-1">
+                    This payment receipt was issued by Ideal Roofing System.
+                  </div>
+                </div>
+              )}
+
+              <div>
+                <Row label="Receipt Number" value={'#' + receipt.receipt_number} />
+                <Row label="Receipt Date" value={formatDisplayDate(receipt.receipt_date)} />
+                <Row label="Customer Name" value={receipt.customer_name} />
+                {receipt.pi_number && <Row label="Proforma Invoice No" value={'#' + receipt.pi_number} />}
+                {receipt.description && <Row label="Payment For" value={receipt.description} />}
+                <Row label="Amount Paid (NGN)" value={formatNairaExact(receipt.amount_paid_now)} />
+                <Row label="Total Order Amount (NGN)" value={formatNairaExact(receipt.total_order_amount)} />
+                <Row label="Total Paid to Date (NGN)" value={formatNairaExact(receipt.total_paid_to_date)} />
+                <Row label="Balance Remaining (NGN)" value={formatNairaExact(receipt.balance_remaining)} />
+                <Row label="Payment Method" value={receipt.payment_method} />
+                <Row
+                  label="Payment Status"
+                  value={receipt.is_voided ? 'Voided' : receipt.payment_status}
+                />
+                {receipt.is_voided && receipt.voided_at && (
+                  <Row label="Voided Date" value={formatVoidedDate(receipt.voided_at)} />
+                )}
+              </div>
+
+              {receipt.is_voided && (
+                <p className="text-sm text-slate-700">
+                  Please call or WhatsApp{' '}
+                  <a href={'tel:' + OFFICIAL_PHONE} className="font-semibold text-[#004aad]">
+                    {OFFICIAL_PHONE}
+                  </a>{' '}
+                  if you have any questions about this receipt.
+                </p>
+              )}
+              <OfficialContact />
+            </>
+          )}
+
+          {state === 'not_found' && !receipt && (
             <>
               <div className="rounded-lg border-2 border-amber-500 bg-amber-50 px-4 py-4 text-center">
                 <div className="text-xl sm:text-2xl font-extrabold text-red-700">
-                  Invoice Not Found
+                  Not Found
                 </div>
                 <div className="text-sm text-amber-900 mt-1">
-                  This code does not match any official Ideal Roofing System invoice.
+                  This code does not match any official Ideal Roofing System invoice or receipt.
                 </div>
               </div>
               <p className="text-sm text-slate-700">
-                Please check that you scanned the QR code on an invoice from Ideal Roofing System.
+                Please check that you scanned the QR code on an invoice or receipt from Ideal Roofing System.
                 If you are unsure whether an invoice is genuine, contact us before making any
                 payment.
               </p>

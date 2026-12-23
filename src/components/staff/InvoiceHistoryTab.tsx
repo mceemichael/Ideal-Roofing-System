@@ -460,6 +460,14 @@ export default function InvoiceHistoryTab({
                   Record Sale
                 </Link>
               )}
+              {detail.invoice.status !== 'void' && (
+                <Link
+                  href={'/staff/receipts/?fromPi=' + encodeURIComponent(String(detail.invoice.invoice_number))}
+                  className="rounded-lg bg-amber-500 hover:bg-amber-600 text-white font-semibold px-4 py-2 text-sm"
+                >
+                  Issue Receipt
+                </Link>
+              )}
               <Link
                 href={'/staff/invoices/' + detail.invoice.id + '/print/'}
                 className="rounded-lg bg-[#004aad] hover:bg-[#003b8a] text-white font-semibold px-4 py-2 text-sm"
