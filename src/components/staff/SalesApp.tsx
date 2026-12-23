@@ -97,6 +97,7 @@ const TABS: Array<{ key: TabKey; label: string }> = [
   { key: 'stone', label: 'Stone Sales' },
   { key: 'aluminium', label: 'Aluminium Sales' },
   { key: 'gutter', label: 'Gutter Sales' },
+  { key: 'aluzinc', label: 'Alu Zinc Sales' },
   { key: 'all', label: 'All Sales' },
 ]
 
@@ -104,6 +105,7 @@ const CATEGORY_LABEL: Record<SalesCategory, string> = {
   stone: 'Stone',
   aluminium: 'Aluminium',
   gutter: 'Gutter',
+  aluzinc: 'Alu Zinc',
 }
 
 function naira(n: number | null | undefined): string {
@@ -142,12 +144,14 @@ function paymentBadgeClass(state: PaymentState): string {
 function categoryFromInvoice(key: string): SalesCategory {
   if (key === 'aluminium') return 'aluminium'
   if (key === 'water-collector') return 'gutter'
+  if (key === 'alu-zinc') return 'aluzinc'
   return 'stone'
 }
 
 function guessCategoryFromName(name: string): SalesCategory | null {
   const n = name.trim().toLowerCase()
   if (!n) return null
+  if (/alu[\s-]*zinc/.test(n)) return 'aluzinc'
   if ((SALES_LISTS.GutterItems as readonly string[]).some((g) => n.includes(g.toLowerCase()))) return 'gutter'
   if ((SALES_LISTS.AluProducts as readonly string[]).some((g) => n.includes(g.toLowerCase()))) return 'aluminium'
   if ((SALES_LISTS.StoneProducts as readonly string[]).some((g) => n.includes(g.toLowerCase()))) return 'stone'
@@ -172,6 +176,20 @@ function matchGrade(text: string, list: readonly string[]): string | null {
     if (n.includes(g.toLowerCase()) && (!best || g.length > best.length)) best = g
   }
   return best
+}
+
+export const ALU_ZINC_PRODUCT = 'Alu Zinc'
+export const ALU_ZINC_GAUGE = '0.20mm'
+export const ALU_ZINC_COLOURS = ['Black', 'Nut Brown', 'Beige'] as const
+
+/** Colour of an Alu Zinc PI line, e.g. "Alu Zinc 0.20mm - Nut Brown" -> "Nut Brown". */
+function aluZincColour(itemName: string, invoiceColour: string | null | undefined): string {
+  const n = (itemName || '').toLowerCase()
+  for (const c of ALU_ZINC_COLOURS) if (n.includes(c.toLowerCase())) return c
+  const m = /\balu[\s-]*zinc\b.*?[-–:]\s*([a-z][a-z ]*)$/i.exec((itemName || '').trim())
+  if (m && m[1].trim()) return m[1].trim().replace(/\b\w/g, (ch) => ch.toUpperCase())
+  const ic = (invoiceColour || '').trim()
+  return ic && ic.toLowerCase() !== 'unspecified' ? ic : 'Black'
 }
 
 // ---------------------------------------------------------------- form model
@@ -217,9 +235,9 @@ function blankLine(category: SalesCategory): LineForm {
   lineSeq++
   return {
     key: 'l' + lineSeq,
-    product: '',
-    colour: category === 'stone' ? 'Black' : category === 'aluminium' ? 'T/Black' : '',
-    grade: '',
+    product: category === 'aluzinc' ? ALU_ZINC_PRODUCT : '',
+    colour: category === 'stone' || category === 'aluzinc' ? 'Black' : category === 'aluminium' ? 'T/Black' : '',
+    grade: category === 'aluzinc' ? ALU_ZINC_GAUGE : '',
     source: '',
     supplier: '',
     qty: '',
@@ -466,6 +484,29 @@ export default function SalesApp({ initialUser }: { initialUser: SafeStaffUser }
     const useCat = editing ? header.category : cat
     const items = allLines ? inv.items : inv.items.slice(0, 1)
     const newLines = items.map((it) => {
+      if (useCat === 'aluzinc' || inv.category_key === 'alu-zinc') {
+        // Alu Zinc PI line "Alu Zinc 0.20mm - <Colour>" -> Product "Alu Zinc", Colour, Gauge "0.20mm",
+        // Source "From store", so the sale matches its Alu Zinc SKU (AZ-01/02/03) and deducts live.
+        const colour = aluZincColour(it.item_name, inv.colour)
+        const looked = lookupSalesListPrice('aluzinc', ALU_ZINC_PRODUCT, ALU_ZINC_GAUGE, colour)
+        const line: LineForm = {
+          ...blankLine('aluzinc'),
+          product: ALU_ZINC_PRODUCT,
+          grade: ALU_ZINC_GAUGE,
+          colour,
+          source: 'From store',
+          qty: String(it.quantity),
+          listPrice: looked !== null ? String(looked) : it.list_unit_price !== null ? String(it.list_unit_price) : String(it.unit_price),
+          listPriceTouched: true,
+        }
+        const lp = toNum(line.listPrice)
+        if (lp !== null && it.unit_price < lp) line.discount = String(Math.round((lp - it.unit_price) * 100) / 100)
+        if (lp !== null && it.unit_price > lp) {
+          line.unitManual = true
+          line.unitPrice = String(it.unit_price)
+        }
+        return line
+      }
       const lineCat = guessCategoryFromName(it.item_name) || useCat
       const list =
         lineCat === 'gutter'
@@ -660,10 +701,10 @@ export default function SalesApp({ initialUser }: { initialUser: SafeStaffUser }
   const activeCat: SalesCategory | null = tab === 'all' ? null : tab
 
   const productList = (cat: SalesCategory) =>
-    cat === 'gutter' ? SALES_LISTS.GutterItems : cat === 'aluminium' ? SALES_LISTS.AluProducts : SALES_LISTS.StoneProducts
+    cat === 'gutter' ? SALES_LISTS.GutterItems : cat === 'aluminium' ? SALES_LISTS.AluProducts : cat === 'aluzinc' ? ([ALU_ZINC_PRODUCT] as readonly string[]) : SALES_LISTS.StoneProducts
   const colourList = (cat: SalesCategory) =>
-    cat === 'gutter' ? SALES_LISTS.GutterColour : cat === 'aluminium' ? SALES_LISTS.AluColours : SALES_LISTS.StoneColours
-  const gradeList = (cat: SalesCategory) => (cat === 'aluminium' ? SALES_LISTS.AluGrades : SALES_LISTS.StoneGrades)
+    cat === 'gutter' ? SALES_LISTS.GutterColour : cat === 'aluminium' ? SALES_LISTS.AluColours : cat === 'aluzinc' ? (ALU_ZINC_COLOURS as readonly string[]) : SALES_LISTS.StoneColours
+  const gradeList = (cat: SalesCategory) => (cat === 'aluminium' ? SALES_LISTS.AluGrades : cat === 'aluzinc' ? ([ALU_ZINC_GAUGE] as readonly string[]) : SALES_LISTS.StoneGrades)
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col">
@@ -1112,6 +1153,7 @@ export default function SalesApp({ initialUser }: { initialUser: SafeStaffUser }
                   <option value="stone">Stone Sales</option>
                   <option value="aluminium">Aluminium Sales</option>
                   <option value="gutter">Gutter Sales</option>
+                  <option value="aluzinc">Alu Zinc Sales</option>
                 </select>
               </div>
               <div>
@@ -1211,14 +1253,14 @@ export default function SalesApp({ initialUser }: { initialUser: SafeStaffUser }
                         <label className="block text-xs font-medium text-slate-700 mb-1">Colour</label>
                         <ComboInput
                           value={l.colour}
-                          onChange={(v) => updateLine(l.key, { colour: v }, cat === 'stone')}
+                          onChange={(v) => updateLine(l.key, { colour: v }, cat === 'stone' || cat === 'aluzinc')}
                           options={colourList(cat)}
                           listId={'col-' + l.key}
                         />
                       </div>
                       {cat !== 'gutter' && (
                         <div>
-                          <label className="block text-xs font-medium text-slate-700 mb-1">Grade</label>
+                          <label className="block text-xs font-medium text-slate-700 mb-1">{cat === 'aluzinc' ? 'Gauge' : 'Grade'}</label>
                           <ComboInput
                             value={l.grade}
                             onChange={(v) => updateLine(l.key, { grade: v }, true)}

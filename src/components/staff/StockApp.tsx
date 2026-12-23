@@ -12,15 +12,20 @@ import type {
   StoneStockInRow,
   StoneStockLine,
   UnmatchedSale,
+  AluzincStockInRow,
+  AluzincStockLine,
 } from '@/lib/staff/stock'
 
-type TabKey = 'stone' | 'gutter' | 'in'
+type TabKey = 'stone' | 'gutter' | 'aluzinc' | 'in'
+type StockCat = 'stone' | 'gutter' | 'aluzinc'
 
 interface StockData {
   stoneInventory: StoneStockLine[]
   gutterInventory: GutterStockLine[]
+  aluzincInventory: AluzincStockLine[]
   stoneIn: StoneStockInRow[]
   gutterIn: GutterStockInRow[]
+  aluzincIn: AluzincStockInRow[]
   unmatchedSales: UnmatchedSale[]
   summary: StockSummary
 }
@@ -66,10 +71,10 @@ export default function StockApp({ initialUser }: { initialUser: SafeStaffUser }
   const [tab, setTab] = useState<TabKey>('stone')
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<'All' | StockStatus>('All')
-  const [inCategory, setInCategory] = useState<'stone' | 'gutter'>('stone')
+  const [inCategory, setInCategory] = useState<StockCat>('stone')
   const [showInForm, setShowInForm] = useState(false)
   const [showSkuForm, setShowSkuForm] = useState(false)
-  const [editing, setEditing] = useState<{ category: 'stone' | 'gutter'; row: StoneStockLine | GutterStockLine } | null>(null)
+  const [editing, setEditing] = useState<{ category: StockCat; row: StoneStockLine | GutterStockLine } | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
 
   const load = useCallback(async () => {
@@ -113,6 +118,14 @@ export default function StockApp({ initialUser }: { initialUser: SafeStaffUser }
         (!q || [r.sku, r.product, r.colour, r.grade, r.notes].some((x) => String(x ?? '').toLowerCase().includes(q)))
     )
   }, [data, q, statusFilter])
+  const aluzincRows = useMemo(() => {
+    if (!data) return []
+    return (data.aluzincInventory ?? []).filter(
+      (r) =>
+        (statusFilter === 'All' || r.status === statusFilter) &&
+        (!q || [r.sku, r.product, r.colour, r.grade, r.notes].some((x) => String(x ?? '').toLowerCase().includes(q)))
+    )
+  }, [data, q, statusFilter])
   const gutterRows = useMemo(() => {
     if (!data) return []
     return data.gutterInventory.filter(
@@ -122,7 +135,7 @@ export default function StockApp({ initialUser }: { initialUser: SafeStaffUser }
     )
   }, [data, q, statusFilter])
 
-  async function voidStockIn(category: 'stone' | 'gutter', id: string, restore: boolean) {
+  async function voidStockIn(category: StockCat, id: string, restore: boolean) {
     const reason = restore ? '' : window.prompt('Reason for voiding this stock-in entry?') || ''
     if (!restore && !reason.trim()) return
     const res = await fetch(`/api/staff/stock/in/${encodeURIComponent(id)}/void/`, {
@@ -139,7 +152,7 @@ export default function StockApp({ initialUser }: { initialUser: SafeStaffUser }
     load()
   }
 
-  const exportType = tab === 'stone' ? 'stone-inventory' : tab === 'gutter' ? 'gutter-inventory' : inCategory === 'stone' ? 'stone-in' : 'gutter-in'
+  const exportType = tab === 'stone' ? 'stone-inventory' : tab === 'gutter' ? 'gutter-inventory' : tab === 'aluzinc' ? 'aluzinc-inventory' : inCategory === 'stone' ? 'stone-in' : inCategory === 'aluzinc' ? 'aluzinc-in' : 'gutter-in'
   const s = data?.summary
 
   return (
@@ -195,8 +208,8 @@ export default function StockApp({ initialUser }: { initialUser: SafeStaffUser }
         {s && (
           <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
             {[
-              { label: 'Total Stock Cost', value: naira(s.totalStockCost), sub: `Stone ${naira(s.stoneStockCost)} · Gutter ${naira(s.gutterStockCost)}` },
-              { label: 'Total Stock at Selling', value: naira(s.totalStockAtSelling), sub: `Stone ${naira(s.stoneStockAtSelling)} · Gutter ${naira(s.gutterStockAtSelling)}` },
+              { label: 'Total Stock Cost', value: naira(s.totalStockCost), sub: `Stone ${naira(s.stoneStockCost)} · Gutter ${naira(s.gutterStockCost)} · Alu Zinc ${naira(s.aluzincStockCost)}` },
+              { label: 'Total Stock at Selling', value: naira(s.totalStockAtSelling), sub: `Stone ${naira(s.stoneStockAtSelling)} · Gutter ${naira(s.gutterStockAtSelling)} · Alu Zinc ${naira(s.aluzincStockAtSelling)}` },
               { label: 'Out of Stock', value: String(s.outOfStock), sub: 'SKUs' },
               { label: 'Low Stock', value: String(s.lowStock), sub: 'SKUs at or below reorder' },
               { label: 'Not Counted', value: String(s.notCounted), sub: 'SKUs without an opening count' },
@@ -218,7 +231,7 @@ export default function StockApp({ initialUser }: { initialUser: SafeStaffUser }
             <ul className="mt-2 space-y-1">
               {data.unmatchedSales.map((u) => (
                 <li key={u.origin + u.id}>
-                  {dmy(u.sale_date)} · {u.customer_name || '—'}{u.pi_number ? ` (PI ${u.pi_number})` : ''} · {u.product_or_item || '—'} / {u.colour || '—'}{u.category === 'stone' ? ` / ${u.grade || '—'}` : ''} · qty {qty(u.qty)} ·{' '}
+                  {dmy(u.sale_date)} · {u.customer_name || '—'}{u.pi_number ? ` (PI ${u.pi_number})` : ''} · {u.product_or_item || '—'} / {u.colour || '—'}{u.category === 'stone' || u.category === 'aluzinc' ? ` / ${u.grade || '—'}` : ''} · qty {qty(u.qty)} ·{' '}
                   <span className="italic">{u.reason}</span>{u.origin === 'portal' ? ' · recorded in portal' : ''}
                 </li>
               ))}
@@ -230,6 +243,7 @@ export default function StockApp({ initialUser }: { initialUser: SafeStaffUser }
           {([
             ['stone', 'Stone Inventory'],
             ['gutter', 'Gutter Inventory'],
+            ['aluzinc', 'Alu Zinc Inventory'],
             ['in', 'Stock-In Log'],
           ] as Array<[TabKey, string]>).map(([k, label]) => (
             <button
@@ -252,9 +266,10 @@ export default function StockApp({ initialUser }: { initialUser: SafeStaffUser }
               ))}
             </select>
           ) : (
-            <select value={inCategory} onChange={(e) => setInCategory(e.target.value as 'stone' | 'gutter')} className={inputCls + ' max-w-[160px]'}>
+            <select value={inCategory} onChange={(e) => setInCategory(e.target.value as StockCat)} className={inputCls + ' max-w-[160px]'}>
               <option value="stone">Stone In</option>
               <option value="gutter">Gutter In</option>
+              <option value="aluzinc">Alu Zinc In</option>
             </select>
           )}
           <div className="flex-1" />
@@ -267,14 +282,14 @@ export default function StockApp({ initialUser }: { initialUser: SafeStaffUser }
         {showInForm && data && (
           <StockInForm
             data={data}
-            defaultCategory={tab === 'gutter' || (tab === 'in' && inCategory === 'gutter') ? 'gutter' : 'stone'}
+            defaultCategory={tab === 'gutter' || (tab === 'in' && inCategory === 'gutter') ? 'gutter' : tab === 'aluzinc' || (tab === 'in' && inCategory === 'aluzinc') ? 'aluzinc' : 'stone'}
             onClose={() => setShowInForm(false)}
             onSaved={() => { setShowInForm(false); setNotice('Stock-in recorded.'); load() }}
           />
         )}
         {showSkuForm && (
           <SkuForm
-            defaultCategory={tab === 'gutter' ? 'gutter' : 'stone'}
+            defaultCategory={tab === 'gutter' ? 'gutter' : tab === 'aluzinc' ? 'aluzinc' : 'stone'}
             onClose={() => setShowSkuForm(false)}
             onSaved={() => { setShowSkuForm(false); setNotice('SKU added.'); load() }}
           />
@@ -332,6 +347,49 @@ export default function StockApp({ initialUser }: { initialUser: SafeStaffUser }
               </div>
             )}
 
+            {tab === 'aluzinc' && (
+              <>
+              <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
+                <table className="min-w-full text-sm">
+                  <thead className="bg-slate-100 text-xs uppercase text-slate-600">
+                    <tr>
+                      {['SKU', 'Product', 'Colour', 'Gauge', 'Unit', 'Opening', 'Received', 'Sold', 'Current', 'Reorder', 'Status', 'Cost', 'Selling', 'Stock Cost', 'Stock at Selling', 'Count Date', ''].map((h) => (
+                        <th key={h} className="px-2 py-2 text-left whitespace-nowrap">{h}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {aluzincRows.map((r) => (
+                      <tr key={r.id} className="border-t border-slate-100 hover:bg-slate-50" title={r.notes || undefined}>
+                        <td className="px-2 py-1.5 font-mono text-xs">{r.sku}</td>
+                        <td className="px-2 py-1.5 font-medium">{r.product}</td>
+                        <td className="px-2 py-1.5">{r.colour || '—'}</td>
+                        <td className="px-2 py-1.5">{r.grade || '—'}</td>
+                        <td className="px-2 py-1.5">{r.unit || '—'}</td>
+                        <td className="px-2 py-1.5 text-right">{qty(r.opening_qty)}</td>
+                        <td className="px-2 py-1.5 text-right">{qty(r.received)}</td>
+                        <td className="px-2 py-1.5 text-right">{qty(r.sold)}</td>
+                        <td className="px-2 py-1.5 text-right font-semibold">{qty(r.current)}</td>
+                        <td className="px-2 py-1.5 text-right">{qty(r.reorder_level)}</td>
+                        <td className="px-2 py-1.5"><StatusBadge status={r.status} /></td>
+                        <td className="px-2 py-1.5 text-right">{naira(r.cost_price)}</td>
+                        <td className="px-2 py-1.5 text-right">{naira(r.selling_price)}</td>
+                        <td className="px-2 py-1.5 text-right">{naira(r.stock_cost)}</td>
+                        <td className="px-2 py-1.5 text-right">{naira(r.stock_at_selling)}</td>
+                        <td className="px-2 py-1.5 whitespace-nowrap">{dmy(r.count_date)}</td>
+                        <td className="px-2 py-1.5">
+                          <button type="button" onClick={() => setEditing({ category: 'aluzinc', row: r })} className="text-xs font-semibold text-[#004aad] hover:underline whitespace-nowrap">Edit / Recount</button>
+                        </td>
+                      </tr>
+                    ))}
+                    {aluzincRows.length === 0 && <tr><td colSpan={17} className="px-3 py-6 text-center text-slate-500">No matching Alu Zinc SKUs.</td></tr>}
+                  </tbody>
+                </table>
+              </div>
+              <div className="rounded-b-xl px-3 py-2 text-xs text-slate-500">Alu Zinc is counted in bundles. Only “From store” Alu Zinc Sales deduct from this stock.</div>
+              </>
+            )}
+
             {tab === 'gutter' && (
               <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
                 <table className="min-w-full text-sm">
@@ -385,23 +443,23 @@ export default function StockApp({ initialUser }: { initialUser: SafeStaffUser }
                 <table className="min-w-full text-sm">
                   <thead className="bg-slate-100 text-xs uppercase text-slate-600">
                     <tr>
-                      {['Date', 'Supplier', inCategory === 'stone' ? 'Product' : 'Item', 'Colour', ...(inCategory === 'stone' ? ['Grade'] : []), 'Qty', 'Unit Cost', 'Line Total', 'Notes', 'Recorded By', ''].map((h, i) => (
+                      {['Date', 'Supplier', inCategory === 'gutter' ? 'Item' : 'Product', 'Colour', ...(inCategory === 'stone' ? ['Grade'] : inCategory === 'aluzinc' ? ['Gauge'] : []), 'Qty', 'Unit Cost', 'Line Total', 'Notes', 'Recorded By', ''].map((h, i) => (
                         <th key={h + i} className="px-2 py-2 text-left whitespace-nowrap">{h}</th>
                       ))}
                     </tr>
                   </thead>
                   <tbody>
-                    {(inCategory === 'stone' ? data.stoneIn : data.gutterIn)
+                    {(inCategory === 'stone' ? data.stoneIn : inCategory === 'aluzinc' ? data.aluzincIn ?? [] : data.gutterIn)
                       .filter((r) => !q || Object.values(r).some((x) => String(x ?? '').toLowerCase().includes(q)))
                       .map((r) => {
-                        const item = inCategory === 'stone' ? (r as StoneStockInRow).product : (r as GutterStockInRow).item
+                        const item = inCategory === 'gutter' ? (r as GutterStockInRow).item : (r as StoneStockInRow).product
                         return (
                           <tr key={r.id} className={'border-t border-slate-100 ' + (r.is_voided ? 'bg-red-50 text-slate-400 line-through' : 'hover:bg-slate-50')}>
                             <td className="px-2 py-1.5 whitespace-nowrap">{dmy(r.entry_date)}</td>
                             <td className="px-2 py-1.5">{r.supplier || '—'}</td>
                             <td className="px-2 py-1.5 font-medium">{item}</td>
                             <td className="px-2 py-1.5">{r.colour || '—'}</td>
-                            {inCategory === 'stone' && <td className="px-2 py-1.5">{(r as StoneStockInRow).grade || '—'}</td>}
+                            {inCategory !== 'gutter' && <td className="px-2 py-1.5">{(r as StoneStockInRow).grade || '—'}</td>}
                             <td className="px-2 py-1.5 text-right">{qty(r.qty)}</td>
                             <td className="px-2 py-1.5 text-right">{naira(r.unit_cost)}</td>
                             <td className="px-2 py-1.5 text-right">{naira(r.line_total)}</td>
@@ -438,13 +496,13 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   )
 }
 
-function StockInForm({ data, defaultCategory, onClose, onSaved }: { data: StockData; defaultCategory: 'stone' | 'gutter'; onClose: () => void; onSaved: () => void }) {
-  const [category, setCategory] = useState<'stone' | 'gutter'>(defaultCategory)
+function StockInForm({ data, defaultCategory, onClose, onSaved }: { data: StockData; defaultCategory: StockCat; onClose: () => void; onSaved: () => void }) {
+  const [category, setCategory] = useState<StockCat>(defaultCategory)
   const [skuId, setSkuId] = useState('')
   const [form, setForm] = useState({ entry_date: todayIsoDate(), supplier: '', qty: '', unit_cost: '', notes: '' })
   const [err, setErr] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
-  const skus = category === 'stone' ? data.stoneInventory : data.gutterInventory
+  const skus = category === 'stone' ? data.stoneInventory : category === 'aluzinc' ? data.aluzincInventory ?? [] : data.gutterInventory
   const [gutterColour, setGutterColour] = useState<'Black' | 'White' | 'N/A'>('Black')
 
   async function submit(e: FormEvent) {
@@ -456,7 +514,7 @@ function StockInForm({ data, defaultCategory, onClose, onSaved }: { data: StockD
       return
     }
     const body: Record<string, unknown> = { category, ...form }
-    if (category === 'stone') {
+    if (category === 'stone' || category === 'aluzinc') {
       const st = sku as StoneStockLine
       body.product = st.product
       body.colour = st.colour
@@ -486,9 +544,10 @@ function StockInForm({ data, defaultCategory, onClose, onSaved }: { data: StockD
       {err && <div className="text-sm text-red-700">{err}</div>}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <Field label="Category">
-          <select value={category} onChange={(e) => { setCategory(e.target.value as 'stone' | 'gutter'); setSkuId('') }} className={inputCls}>
+          <select value={category} onChange={(e) => { setCategory(e.target.value as StockCat); setSkuId('') }} className={inputCls}>
             <option value="stone">Stone In</option>
             <option value="gutter">Gutter In</option>
+            <option value="aluzinc">Alu Zinc In</option>
           </select>
         </Field>
         <Field label="Date">
@@ -499,7 +558,7 @@ function StockInForm({ data, defaultCategory, onClose, onSaved }: { data: StockD
             <option value="">Choose…</option>
             {skus.map((x) => (
               <option key={x.id} value={x.id}>
-                {category === 'stone'
+                {category !== 'gutter'
                   ? `${x.sku} · ${(x as StoneStockLine).product} ${(x as StoneStockLine).colour ?? ''} ${(x as StoneStockLine).grade ?? ''}`
                   : `${x.sku} · ${(x as GutterStockLine).item}`}
               </option>
@@ -541,8 +600,8 @@ function StockInForm({ data, defaultCategory, onClose, onSaved }: { data: StockD
   )
 }
 
-function SkuForm({ defaultCategory, onClose, onSaved }: { defaultCategory: 'stone' | 'gutter'; onClose: () => void; onSaved: () => void }) {
-  const [category, setCategory] = useState<'stone' | 'gutter'>(defaultCategory)
+function SkuForm({ defaultCategory, onClose, onSaved }: { defaultCategory: StockCat; onClose: () => void; onSaved: () => void }) {
+  const [category, setCategory] = useState<StockCat>(defaultCategory)
   const [f, setF] = useState<Record<string, string>>({ sku: '', product: '', item: '', colour: '', grade: '', unit: '', opening_qty: '', opening_black: '', opening_white: '', reorder_level: '', cost_price: '', selling_price: '', count_date: '', notes: '', tracks_colour: 'Yes' })
   const [err, setErr] = useState<string | null>(null)
   const set = (k: string, v: string) => setF((p) => ({ ...p, [k]: v }))
@@ -565,17 +624,18 @@ function SkuForm({ defaultCategory, onClose, onSaved }: { defaultCategory: 'ston
       {err && <div className="text-sm text-red-700">{err}</div>}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <Field label="Category">
-          <select value={category} onChange={(e) => setCategory(e.target.value as 'stone' | 'gutter')} className={inputCls}>
+          <select value={category} onChange={(e) => setCategory(e.target.value as StockCat)} className={inputCls}>
             <option value="stone">Stone</option>
             <option value="gutter">Gutter / Accessory</option>
+            <option value="aluzinc">Alu Zinc</option>
           </select>
         </Field>
         <Field label="SKU"><input value={f.sku} onChange={(e) => set('sku', e.target.value)} className={inputCls} required /></Field>
-        {category === 'stone' ? (
+        {category !== 'gutter' ? (
           <>
             <Field label="Product"><input value={f.product} onChange={(e) => set('product', e.target.value)} className={inputCls} required /></Field>
             <Field label="Colour"><input value={f.colour} onChange={(e) => set('colour', e.target.value)} className={inputCls} /></Field>
-            <Field label="Grade"><input value={f.grade} onChange={(e) => set('grade', e.target.value)} className={inputCls} /></Field>
+            <Field label={category === 'aluzinc' ? 'Gauge' : 'Grade'}><input value={f.grade} onChange={(e) => set('grade', e.target.value)} className={inputCls} /></Field>
             <Field label="Opening (blank = not counted)"><input type="number" step="any" value={f.opening_qty} onChange={(e) => set('opening_qty', e.target.value)} className={inputCls} /></Field>
           </>
         ) : (
@@ -591,7 +651,7 @@ function SkuForm({ defaultCategory, onClose, onSaved }: { defaultCategory: 'ston
             {f.tracks_colour === 'Yes' && <Field label="Opening White"><input type="number" step="any" value={f.opening_white} onChange={(e) => set('opening_white', e.target.value)} className={inputCls} /></Field>}
           </>
         )}
-        <Field label="Unit"><input value={f.unit} onChange={(e) => set('unit', e.target.value)} className={inputCls} placeholder={category === 'stone' ? 'sqm / pc' : 'pc'} /></Field>
+        <Field label="Unit"><input value={f.unit} onChange={(e) => set('unit', e.target.value)} className={inputCls} placeholder={category === 'stone' ? 'sqm / pc' : category === 'aluzinc' ? 'bundle' : 'pc'} /></Field>
         <Field label="Reorder level"><input type="number" step="any" value={f.reorder_level} onChange={(e) => set('reorder_level', e.target.value)} className={inputCls} /></Field>
         <Field label="Cost price (₦)"><input type="number" step="any" value={f.cost_price} onChange={(e) => set('cost_price', e.target.value)} className={inputCls} /></Field>
         <Field label="Selling price (₦)"><input type="number" step="any" value={f.selling_price} onChange={(e) => set('selling_price', e.target.value)} className={inputCls} /></Field>
@@ -606,11 +666,11 @@ function SkuForm({ defaultCategory, onClose, onSaved }: { defaultCategory: 'ston
   )
 }
 
-function EditSkuForm({ category, row, onClose, onSaved }: { category: 'stone' | 'gutter'; row: StoneStockLine | GutterStockLine; onClose: () => void; onSaved: () => void }) {
+function EditSkuForm({ category, row, onClose, onSaved }: { category: StockCat; row: StoneStockLine | GutterStockLine; onClose: () => void; onSaved: () => void }) {
   const r = row as unknown as Record<string, unknown>
   const str = (k: string) => (r[k] === null || r[k] === undefined ? '' : String(r[k]))
   const fields =
-    category === 'stone'
+    category !== 'gutter'
       ? ['product', 'colour', 'grade', 'unit', 'opening_qty', 'reorder_level', 'cost_price', 'selling_price', 'count_date', 'notes']
       : ['item', 'unit', 'opening_black', 'opening_white', 'reorder_level', 'cost_price', 'selling_price', 'count_date', 'notes']
   const [f, setF] = useState<Record<string, string>>(() => Object.fromEntries(fields.map((k) => [k, str(k)])))
@@ -647,7 +707,7 @@ function EditSkuForm({ category, row, onClose, onSaved }: { category: 'stone' | 
   return (
     <form onSubmit={submit} className="rounded-xl border border-[#004aad]/30 bg-white p-4 shadow-sm space-y-3">
       <div className="font-semibold text-slate-800">
-        Edit / Recount {row.sku} — {category === 'stone' ? `${(row as StoneStockLine).product} ${(row as StoneStockLine).colour ?? ''} ${(row as StoneStockLine).grade ?? ''}` : (row as GutterStockLine).item}
+        Edit / Recount {row.sku} — {category !== 'gutter' ? `${(row as StoneStockLine).product} ${(row as StoneStockLine).colour ?? ''} ${(row as StoneStockLine).grade ?? ''}` : (row as GutterStockLine).item}
       </div>
       <div className="text-xs text-slate-500">For a new physical count, enter the counted quantity as Opening and set Count date to the day it was counted. Later receipts and “From store” sales are then added or deducted automatically.</div>
       {err && <div className="text-sm text-red-700">{err}</div>}

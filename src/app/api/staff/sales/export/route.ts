@@ -14,7 +14,7 @@ export const dynamic = 'force-dynamic'
 
 /**
  * CSV export with the exact sales_book.xlsx column headers.
- * ?category=stone|aluminium|gutter exports that sheet's columns; otherwise all categories,
+ * ?category=stone|aluminium|gutter|aluzinc exports that sheet's columns; otherwise all categories,
  * grouped Stone, Aluminium, Gutter, each block starting with its header row.
  */
 export async function GET(req: NextRequest) {

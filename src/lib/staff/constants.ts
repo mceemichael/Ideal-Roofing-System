@@ -36,6 +36,7 @@ export const VALID_CATEGORY_KEYS = [
   'aluminium',
   'water-collector',
   'roof-paint',
+  'alu-zinc',
 ] as const
 
 export type CategoryKey = (typeof VALID_CATEGORY_KEYS)[number]

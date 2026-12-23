@@ -20,8 +20,18 @@ const EXPORTS: Record<string, Col[]> = {
     ['Sold Black', 'sold_black'], ['Sold White', 'sold_white'], ['Current Black', 'current_black'], ['Current White', 'current_white'],
     ['Current Total', 'current_total'], ['Status', 'status'], ['Notes', 'notes'], ['Stock cost', 'stock_cost'], ['Count date', 'count_date'],
   ].map(([header, field]) => ({ header, field })),
+  'aluzinc-inventory': [
+    ['SKU', 'sku'], ['Product', 'product'], ['Colour', 'colour'], ['Gauge', 'grade'], ['Unit', 'unit'],
+    ['Opening', 'opening_qty'], ['Reorder', 'reorder_level'], ['Cost', 'cost_price'], ['Selling', 'selling_price'], ['Received', 'received'],
+    ['Sold', 'sold'], ['Current', 'current'], ['Status', 'status'], ['Notes', 'notes'],
+    ['Stock cost', 'stock_cost'], ['Stock at selling', 'stock_at_selling'], ['Count date', 'count_date'],
+  ].map(([header, field]) => ({ header, field })),
   'stone-in': [
     ['Date', 'entry_date'], ['Supplier', 'supplier'], ['Product', 'product'], ['Colour', 'colour'], ['Grade', 'grade'],
+    ['Qty', 'qty'], ['Unit cost', 'unit_cost'], ['Line total', 'line_total'], ['Notes', 'notes'], ['Voided', 'is_voided'], ['Void reason', 'void_reason'],
+  ].map(([header, field]) => ({ header, field })),
+  'aluzinc-in': [
+    ['Date', 'entry_date'], ['Supplier', 'supplier'], ['Product', 'product'], ['Colour', 'colour'], ['Gauge', 'grade'],
     ['Qty', 'qty'], ['Unit cost', 'unit_cost'], ['Line total', 'line_total'], ['Notes', 'notes'], ['Voided', 'is_voided'], ['Void reason', 'void_reason'],
   ].map(([header, field]) => ({ header, field })),
   'gutter-in': [
@@ -30,7 +40,7 @@ const EXPORTS: Record<string, Col[]> = {
   ].map(([header, field]) => ({ header, field })),
 }
 
-/** ADMIN-ONLY CSV export: ?type=stone-inventory|gutter-inventory|stone-in|gutter-in */
+/** ADMIN-ONLY CSV export: ?type=stone-inventory|gutter-inventory|aluzinc-inventory|stone-in|gutter-in|aluzinc-in */
 export async function GET(req: NextRequest) {
   const auth = await requireAdminAuth()
   if (auth.errorResponse) return auth.errorResponse
@@ -41,7 +51,9 @@ export async function GET(req: NextRequest) {
   const rows: unknown[] =
     type === 'stone-inventory' ? data.stoneInventory
     : type === 'gutter-inventory' ? data.gutterInventory
+    : type === 'aluzinc-inventory' ? data.aluzincInventory
     : type === 'stone-in' ? data.stoneIn
+    : type === 'aluzinc-in' ? data.aluzincIn
     : data.gutterIn
   const lines = [cols.map((c) => csvCell(c.header)).join(',')]
   for (const row of rows as Record<string, unknown>[]) {

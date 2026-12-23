@@ -1,9 +1,12 @@
 // Server-side D1 loading for the ADMIN-ONLY stock book. Never import this from staff-facing routes.
 import {
+  computeAluzincInventory,
   computeGutterInventory,
   computeStoneInventory,
   findUnmatchedSales,
   summarizeStock,
+  type AluzincInventoryRow,
+  type AluzincStockInRow,
   type GutterInventoryRow,
   type GutterStockInRow,
   type StockSaleRow,
@@ -12,11 +15,13 @@ import {
 } from './stock'
 
 export async function loadStockBook(db: D1Database) {
-  const [stoneInv, gutterInv, stoneIn, gutterIn, ledger, portal] = await Promise.all([
+  const [stoneInv, gutterInv, aluzincInv, stoneIn, gutterIn, aluzincIn, ledger, portal] = await Promise.all([
     db.prepare('SELECT * FROM stone_inventory ORDER BY rowid').all<StoneInventoryRow>(),
     db.prepare('SELECT * FROM gutter_inventory ORDER BY rowid').all<GutterInventoryRow>(),
+    db.prepare('SELECT * FROM aluzinc_inventory ORDER BY rowid').all<AluzincInventoryRow>(),
     db.prepare('SELECT * FROM stone_stock_in ORDER BY entry_date DESC, created_at DESC').all<StoneStockInRow>(),
     db.prepare('SELECT * FROM gutter_stock_in ORDER BY entry_date DESC, created_at DESC').all<GutterStockInRow>(),
+    db.prepare('SELECT * FROM aluzinc_stock_in ORDER BY entry_date DESC, created_at DESC').all<AluzincStockInRow>(),
     db
       .prepare(
         `SELECT id, category, sale_date, pi_number, customer_name, product_or_item, colour, grade, source, qty, is_voided
@@ -29,7 +34,7 @@ export async function loadStockBook(db: D1Database) {
       .prepare(
         `SELECT id, category, sale_date, pi_number, customer_name, product_or_item, colour, grade, source, qty, is_voided
          FROM sales_records
-         WHERE is_voided = 0 AND import_source IS NULL AND category IN ('stone', 'gutter')`
+         WHERE is_voided = 0 AND import_source IS NULL AND category IN ('stone', 'gutter', 'aluzinc')`
       )
       .all<StockSaleRow>(),
   ])
@@ -40,13 +45,16 @@ export async function loadStockBook(db: D1Database) {
   ]
   const stoneInventory = computeStoneInventory(stoneInv.results, stoneIn.results, sales)
   const gutterInventory = computeGutterInventory(gutterInv.results, gutterIn.results, sales)
-  const unmatchedSales = findUnmatchedSales(stoneInv.results, gutterInv.results, sales)
-  const summary = summarizeStock(stoneInventory, gutterInventory)
+  const aluzincInventory = computeAluzincInventory(aluzincInv.results, aluzincIn.results, sales)
+  const unmatchedSales = findUnmatchedSales(stoneInv.results, gutterInv.results, sales, aluzincInv.results)
+  const summary = summarizeStock(stoneInventory, gutterInventory, aluzincInventory)
   return {
     stoneInventory,
     gutterInventory,
+    aluzincInventory,
     stoneIn: stoneIn.results,
     gutterIn: gutterIn.results,
+    aluzincIn: aluzincIn.results,
     unmatchedSales,
     summary,
     salesCounted: { warehouseLedger: ledger.results.length, portalEntered: portal.results.length },
@@ -55,7 +63,7 @@ export async function loadStockBook(db: D1Database) {
 
 export function stockAuditStatement(
   db: D1Database,
-  entityType: 'stone_sku' | 'gutter_sku' | 'stone_in' | 'gutter_in' | 'ledger_sale',
+  entityType: 'stone_sku' | 'gutter_sku' | 'aluzinc_sku' | 'stone_in' | 'gutter_in' | 'aluzinc_in' | 'ledger_sale',
   entityId: string,
   action: string,
   actor: string,

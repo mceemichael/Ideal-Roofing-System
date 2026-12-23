@@ -8,7 +8,7 @@ export async function GET() {
   if (auth.errorResponse) return auth.errorResponse
 
   const { results } = await auth.db
-    .prepare('SELECT * FROM categories ORDER BY CASE key WHEN "stone-coated" THEN 1 WHEN "aluminium" THEN 2 WHEN "water-collector" THEN 3 WHEN "roof-paint" THEN 4 ELSE 5 END')
+    .prepare('SELECT * FROM categories ORDER BY CASE key WHEN "stone-coated" THEN 1 WHEN "aluminium" THEN 2 WHEN "water-collector" THEN 3 WHEN "roof-paint" THEN 4 WHEN "alu-zinc" THEN 5 ELSE 6 END')
     .all<CategoryRow>()
 
   return staffJson({ categories: results })

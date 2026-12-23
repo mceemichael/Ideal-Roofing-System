@@ -62,6 +62,11 @@ export interface GutterInventoryRow {
   updated_at?: string | null
 }
 
+/** Alu Zinc inventory uses the same per-SKU layout (Product + Colour + Gauge) and rules as Stone. */
+export type AluzincInventoryRow = StoneInventoryRow
+export type AluzincStockInRow = StoneStockInRow
+export type AluzincStockLine = StoneStockLine
+
 export interface StoneStockInRow {
   id: string
   entry_date: string
@@ -155,6 +160,9 @@ export interface StockSummary {
   stoneStockAtSelling: number
   gutterStockCost: number
   gutterStockAtSelling: number
+  aluzincStockCost: number
+  aluzincStockAtSelling: number
+  aluzincBundles: number
   stoneSqm: number
   flatsheetPcs: number
   gutterPcs: number
@@ -260,6 +268,21 @@ export function computeStoneInventory(
   })
 }
 
+/**
+ * Alu Zinc Inventory (per SKU = Product + Colour + Gauge): identical rules to Stone Inventory,
+ * counting only sales in the 'aluzinc' sales category with Source = "From store".
+ */
+export function computeAluzincInventory(
+  inventory: AluzincInventoryRow[],
+  stockIn: AluzincStockInRow[],
+  sales: StockSaleRow[]
+): AluzincStockLine[] {
+  const mapped = sales
+    .filter((s) => s.category === 'aluzinc')
+    .map((s) => ({ ...s, category: 'stone' }))
+  return computeStoneInventory(inventory, stockIn, mapped)
+}
+
 export function computeGutterInventory(
   inventory: GutterInventoryRow[],
   stockIn: GutterStockInRow[],
@@ -324,8 +347,10 @@ export function computeGutterInventory(
 export function findUnmatchedSales(
   stone: StoneInventoryRow[],
   gutter: GutterInventoryRow[],
-  sales: StockSaleRow[]
+  sales: StockSaleRow[],
+  aluzinc: AluzincInventoryRow[] = []
 ): UnmatchedSale[] {
+  const aluzincKeys = new Set(aluzinc.map((r) => stoneKey(r.product, r.colour, r.grade)))
   const stoneKeys = new Set(stone.map((r) => stoneKey(r.product, r.colour, r.grade)))
   const stoneProducts = new Map<string, StoneInventoryRow[]>()
   for (const r of stone) {
@@ -338,11 +363,15 @@ export function findUnmatchedSales(
   const out: UnmatchedSale[] = []
   for (const s of sales) {
     if (s.is_voided || !isFromStore(s.source)) continue
-    if (s.category !== 'stone' && s.category !== 'gutter') continue
+    if (s.category !== 'stone' && s.category !== 'gutter' && s.category !== 'aluzinc') continue
     const date = isoDate(s.sale_date)
     let reason: string | null = null
     let cutoff = '0000-00-00'
-    if (s.category === 'stone') {
+    if (s.category === 'aluzinc') {
+      if (aluzincKeys.has(stoneKey(s.product_or_item, s.colour, s.grade))) continue
+      reason = 'Product / Colour / Gauge does not match any Alu Zinc SKU'
+      cutoff = aluzinc.map((r) => countCutoff(r.count_date)).sort()[0] ?? '0000-00-00'
+    } else if (s.category === 'stone') {
       if (stoneKeys.has(stoneKey(s.product_or_item, s.colour, s.grade))) continue
       const sameProduct = stoneProducts.get(normText(s.product_or_item)) || []
       reason = sameProduct.length
@@ -384,21 +413,30 @@ export function findUnmatchedSales(
   return out.sort((a, b) => String(b.sale_date ?? '').localeCompare(String(a.sale_date ?? '')))
 }
 
-export function summarizeStock(stone: StoneStockLine[], gutter: GutterStockLine[]): StockSummary {
+export function summarizeStock(
+  stone: StoneStockLine[],
+  gutter: GutterStockLine[],
+  aluzinc: AluzincStockLine[] = []
+): StockSummary {
   const sum = (xs: Array<number | null>) => round3(xs.reduce<number>((a, b) => a + num(b), 0))
   const stoneStockCost = sum(stone.map((r) => r.stock_cost))
   const gutterStockCost = sum(gutter.map((r) => r.stock_cost))
   const stoneStockAtSelling = sum(stone.map((r) => r.stock_at_selling))
   const gutterStockAtSelling = sum(gutter.map((r) => r.stock_at_selling))
-  const statuses = [...stone.map((r) => r.status), ...gutter.map((r) => r.status)]
+  const aluzincStockCost = sum(aluzinc.map((r) => r.stock_cost))
+  const aluzincStockAtSelling = sum(aluzinc.map((r) => r.stock_at_selling))
+  const statuses = [...stone.map((r) => r.status), ...gutter.map((r) => r.status), ...aluzinc.map((r) => r.status)]
   const count = (st: StockStatus) => statuses.filter((s) => s === st).length
   return {
-    totalStockCost: round3(stoneStockCost + gutterStockCost),
-    totalStockAtSelling: round3(stoneStockAtSelling + gutterStockAtSelling),
+    totalStockCost: round3(stoneStockCost + gutterStockCost + aluzincStockCost),
+    totalStockAtSelling: round3(stoneStockAtSelling + gutterStockAtSelling + aluzincStockAtSelling),
     stoneStockCost,
     stoneStockAtSelling,
     gutterStockCost,
     gutterStockAtSelling,
+    aluzincStockCost,
+    aluzincStockAtSelling,
+    aluzincBundles: sum(aluzinc.map((r) => r.current)),
     stoneSqm: sum(stone.filter((r) => normText(r.unit) === 'sqm').map((r) => r.current)),
     flatsheetPcs: sum(stone.filter((r) => normText(r.unit) === 'pc').map((r) => r.current)),
     gutterPcs: sum(gutter.map((r) => r.current_total)),
@@ -446,8 +484,14 @@ export function cleanText(v: unknown, max = 500): string | null {
   return s.slice(0, max)
 }
 
+export type StockCategory = 'stone' | 'gutter' | 'aluzinc'
+export const STOCK_CATEGORIES: StockCategory[] = ['stone', 'gutter', 'aluzinc']
+export function isStockCategory(v: unknown): v is StockCategory {
+  return v === 'stone' || v === 'gutter' || v === 'aluzinc'
+}
+
 export interface NormalizedStockIn {
-  category: 'stone' | 'gutter'
+  category: StockCategory
   entry_date: string
   supplier: string | null
   product_or_item: string
@@ -461,7 +505,7 @@ export interface NormalizedStockIn {
 
 export function normalizeStockInInput(body: Record<string, unknown>): NormalizedStockIn {
   const category = normText(body.category)
-  if (category !== 'stone' && category !== 'gutter') throw new StockInputError('Category must be stone or gutter')
+  if (!isStockCategory(category)) throw new StockInputError('Category must be stone, gutter or aluzinc')
   const product = cleanText(body.product_or_item ?? body.product ?? body.item, 200)
   if (!product) throw new StockInputError(category === 'stone' ? 'Product is required' : 'Item is required')
   const qty = parseNumber(body.qty, 'Quantity', { required: true }) as number
@@ -481,7 +525,7 @@ export function normalizeStockInInput(body: Record<string, unknown>): Normalized
     supplier: cleanText(body.supplier, 200),
     product_or_item: product,
     colour,
-    grade: category === 'stone' ? cleanText(body.grade, 50) : null,
+    grade: category === 'stone' || category === 'aluzinc' ? cleanText(body.grade, 50) : null,
     qty,
     unit_cost: unitCost,
     line_total: unitCost === null ? null : Math.round(qty * unitCost * 100) / 100,
@@ -491,7 +535,7 @@ export function normalizeStockInInput(body: Record<string, unknown>): Normalized
 
 export function normalizeSkuInput(body: Record<string, unknown>, partial: boolean): Record<string, unknown> {
   const category = normText(body.category)
-  if (!partial && category !== 'stone' && category !== 'gutter') throw new StockInputError('Category must be stone or gutter')
+  if (!partial && !isStockCategory(category)) throw new StockInputError('Category must be stone, gutter or aluzinc')
   const out: Record<string, unknown> = {}
   const has = (k: string) => Object.prototype.hasOwnProperty.call(body, k)
   if (!partial) {
@@ -499,7 +543,7 @@ export function normalizeSkuInput(body: Record<string, unknown>, partial: boolea
     if (!sku) throw new StockInputError('SKU is required')
     out.sku = sku.toUpperCase()
   }
-  if (category === 'stone' || has('product')) {
+  if (category === 'stone' || category === 'aluzinc' || has('product')) {
     if (!partial || has('product')) {
       const p = cleanText(body.product, 200)
       if (!p && !partial) throw new StockInputError('Product is required')
@@ -513,8 +557,8 @@ export function normalizeSkuInput(body: Record<string, unknown>, partial: boolea
       if (p) out.item = p
     }
   }
-  if (has('colour') || (!partial && category === 'stone')) out.colour = cleanText(body.colour, 100)
-  if (has('grade') || (!partial && category === 'stone')) out.grade = cleanText(body.grade, 50)
+  if (has('colour') || (!partial && (category === 'stone' || category === 'aluzinc'))) out.colour = cleanText(body.colour, 100)
+  if (has('grade') || (!partial && (category === 'stone' || category === 'aluzinc'))) out.grade = cleanText(body.grade, 50)
   if (has('unit') || !partial) out.unit = cleanText(body.unit, 30)
   if (has('tracks_colour')) {
     const t = body.tracks_colour

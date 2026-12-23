@@ -12,9 +12,9 @@ export async function POST(req: NextRequest, context: { params: Promise<{ id: st
   try {
     const body = (await req.json().catch(() => ({}))) as { category?: string; reason?: string; restore?: boolean }
     const category = String(body.category || '').trim().toLowerCase()
-    if (category !== 'stone' && category !== 'gutter') return staffJson({ error: 'category must be stone or gutter' }, 400)
-    const table = category === 'stone' ? 'stone_stock_in' : 'gutter_stock_in'
-    const entity = category === 'stone' ? 'stone_in' : 'gutter_in'
+    if (category !== 'stone' && category !== 'gutter' && category !== 'aluzinc') return staffJson({ error: 'category must be stone, gutter or aluzinc' }, 400)
+    const table = category === 'stone' ? 'stone_stock_in' : category === 'aluzinc' ? 'aluzinc_stock_in' : 'gutter_stock_in'
+    const entity = category === 'stone' ? 'stone_in' : category === 'aluzinc' ? 'aluzinc_in' : 'gutter_in'
     const existing = await auth.db
       .prepare(`SELECT id, is_voided, void_reason FROM ${table} WHERE id = ? LIMIT 1`)
       .bind(id)

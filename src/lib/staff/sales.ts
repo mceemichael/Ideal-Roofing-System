@@ -2,13 +2,14 @@
 // (Prices tab) copied from the staff sales book sales_book.xlsx.
 // Selling prices only — no cost prices, margins or warehouse stock counts.
 
-export type SalesCategory = 'stone' | 'aluminium' | 'gutter'
-export const SALES_CATEGORIES: SalesCategory[] = ['stone', 'aluminium', 'gutter']
+export type SalesCategory = 'stone' | 'aluminium' | 'gutter' | 'aluzinc'
+export const SALES_CATEGORIES: SalesCategory[] = ['stone', 'aluminium', 'gutter', 'aluzinc']
 
 export const SALES_CATEGORY_LABELS: Record<SalesCategory, string> = {
   stone: 'Stone Sales',
   aluminium: 'Aluminium Sales',
   gutter: 'Gutter Sales',
+  aluzinc: 'Alu Zinc Sales',
 }
 
 export const SALES_LISTS = {
@@ -142,6 +143,7 @@ export const SALES_PRICES: {
   gutter: Record<string, number>
   stone: Record<string, number>
   aluminium: Record<string, number>
+  aluzinc: Record<string, number>
 } = {
   "gutter": {
     "Gutter": 4750,
@@ -260,6 +262,9 @@ export const SALES_PRICES: {
     "Metrocopo|0.55 Caliper|ANY": 13400,
     "Metrocopo|0.55mm Caliper|ANY": 13400,
     "Metrocopo|0.55mm Cliper|ANY": 13400
+  },
+  "aluzinc": {
+    "Alu Zinc|0.20mm|ANY": 53000
   }
 }
 
@@ -267,7 +272,7 @@ export const SALES_PRICES: {
 export type PaymentState = 'Paid' | 'Part Paid' | 'Unpaid'
 
 export function isSalesCategory(v: unknown): v is SalesCategory {
-  return v === 'stone' || v === 'aluminium' || v === 'gutter'
+  return v === 'stone' || v === 'aluminium' || v === 'gutter' || v === 'aluzinc'
 }
 
 function norm(v: string | null | undefined): string {
@@ -288,6 +293,7 @@ function findKey(map: Record<string, number>, key: string): number | null {
  * - Gutter: VLOOKUP(Item, Prices gutter list)
  * - Stone: Product|Grade|Colour, falling back to Product|Grade|ANY
  * - Aluminium: Product|Grade|ANY
+ * - Alu Zinc: Product|Gauge|ANY (₦53,000 / bundle)
  */
 export function lookupSalesListPrice(
   category: SalesCategory,
@@ -298,6 +304,11 @@ export function lookupSalesListPrice(
   const p = norm(product)
   if (!p) return null
   if (category === 'gutter') return findKey(SALES_PRICES.gutter, p)
+  if (category === 'aluzinc') {
+    // Alu Zinc is sold per bundle; the gauge defaults to 0.20mm and every colour has the same price.
+    const ag = norm(grade) || '0.20mm'
+    return findKey(SALES_PRICES.aluzinc, `${p}|${ag}|ANY`)
+  }
   const g = norm(grade)
   if (!g) return null
   if (category === 'stone') {
@@ -418,6 +429,27 @@ export const SALES_EXPORT_COLUMNS: Record<SalesCategory, Array<{ header: string;
     { header: 'Product', field: 'product_or_item' },
     { header: 'Colour', field: 'colour' },
     { header: 'Grade', field: 'grade' },
+    { header: 'Source', field: 'source' },
+    { header: 'Qty', field: 'qty' },
+    { header: 'List Price', field: 'list_price' },
+    { header: 'Discount', field: 'discount' },
+    { header: 'Unit Price', field: 'unit_price' },
+    { header: 'Amount', field: 'amount' },
+    { header: 'Amount Paid', field: 'amount_paid' },
+    { header: 'Balance', field: 'balance' },
+    { header: 'Paid By', field: 'paid_by' },
+    { header: 'Status', field: 'status' },
+    { header: 'Sold By', field: 'sold_by' },
+    { header: 'Note', field: 'note' },
+  ],
+  aluzinc: [
+    { header: 'Date', field: 'sale_date' },
+    { header: 'Name', field: 'customer_name' },
+    { header: 'Phone', field: 'customer_phone' },
+    { header: 'PI Number', field: 'pi_number' },
+    { header: 'Product', field: 'product_or_item' },
+    { header: 'Colour', field: 'colour' },
+    { header: 'Gauge', field: 'grade' },
     { header: 'Source', field: 'source' },
     { header: 'Qty', field: 'qty' },
     { header: 'List Price', field: 'list_price' },
@@ -612,7 +644,7 @@ export function normalizeSaleInput(
 
   const categoryRaw = pick('category')
   if (!isSalesCategory(categoryRaw)) {
-    throw new SalesInputError('Category must be stone, aluminium or gutter')
+    throw new SalesInputError('Category must be stone, aluminium, gutter or aluzinc')
   }
   const category = categoryRaw
 

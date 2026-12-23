@@ -14,12 +14,12 @@ export async function PATCH(req: NextRequest, context: { params: Promise<{ categ
   if (auth.errorResponse) return auth.errorResponse
   const { category: rawCat, id } = await context.params
   const category = rawCat.toLowerCase()
-  if (category !== 'stone' && category !== 'gutter') return staffJson({ error: 'category must be stone or gutter' }, 400)
+  if (category !== 'stone' && category !== 'gutter' && category !== 'aluzinc') return staffJson({ error: 'category must be stone, gutter or aluzinc' }, 400)
   try {
     const body = (await req.json().catch(() => ({}))) as Record<string, unknown>
     const v = normalizeSkuInput({ ...body, category }, true)
-    const table = category === 'stone' ? 'stone_inventory' : 'gutter_inventory'
-    const allowed = category === 'stone' ? STONE_FIELDS : GUTTER_FIELDS
+    const table = category === 'stone' ? 'stone_inventory' : category === 'aluzinc' ? 'aluzinc_inventory' : 'gutter_inventory'
+    const allowed = category === 'gutter' ? GUTTER_FIELDS : STONE_FIELDS
     const existing = await auth.db.prepare(`SELECT * FROM ${table} WHERE id = ? LIMIT 1`).bind(id).first<Record<string, unknown>>()
     if (!existing) return staffJson({ error: 'SKU not found' }, 404)
 
@@ -39,7 +39,7 @@ export async function PATCH(req: NextRequest, context: { params: Promise<{ categ
     binds.push(auth.user.username, id)
     await auth.db.batch([
       auth.db.prepare(`UPDATE ${table} SET ${sets.join(', ')} WHERE id = ?`).bind(...binds),
-      stockAuditStatement(auth.db, category === 'stone' ? 'stone_sku' : 'gutter_sku', id, 'updated', auth.user.username, changes),
+      stockAuditStatement(auth.db, category === 'stone' ? 'stone_sku' : category === 'aluzinc' ? 'aluzinc_sku' : 'gutter_sku', id, 'updated', auth.user.username, changes),
     ])
     const updated = await auth.db.prepare(`SELECT * FROM ${table} WHERE id = ? LIMIT 1`).bind(id).first()
     return staffJson({ ok: true, sku: updated })
