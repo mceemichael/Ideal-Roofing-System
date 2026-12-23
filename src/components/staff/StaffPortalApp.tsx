@@ -186,6 +186,14 @@ export default function StaffPortalApp({ initialUser }: Props) {
             >
               Sales
             </a>
+            {user.role === 'admin' && (
+              <a
+                href="/staff/stock/"
+                className="px-4 py-3 text-sm font-semibold whitespace-nowrap border-b-2 border-transparent text-slate-600 hover:text-slate-900"
+              >
+                Stock
+              </a>
+            )}
           </div>
         </nav>
       </header>

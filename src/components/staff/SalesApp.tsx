@@ -710,6 +710,14 @@ export default function SalesApp({ initialUser }: { initialUser: SafeStaffUser }
             <span className="px-4 py-3 text-sm font-semibold whitespace-nowrap border-b-2 border-[#004aad] text-[#004aad]">
               Sales
             </span>
+            {isAdmin && (
+              <Link
+                href="/staff/stock/"
+                className="px-4 py-3 text-sm font-semibold whitespace-nowrap border-b-2 border-transparent text-slate-600 hover:text-slate-900"
+              >
+                Stock
+              </Link>
+            )}
           </div>
         </nav>
       </header>
