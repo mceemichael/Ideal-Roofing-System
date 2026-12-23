@@ -116,6 +116,7 @@ export default function StaffSetupPage() {
             alt="Ideal Roofing System"
             className="h-14 w-auto mb-3 rounded"
           />
+          <div className="text-sm font-bold tracking-wide text-[#004aad] mb-1">IDEAL ROOFING SYSTEM</div>
           <h1 className="text-xl font-bold text-slate-900">First-Time Portal Setup</h1>
           <p className="text-sm text-slate-500 mt-1">
             Create your Admin account. Once created, this setup page locks permanently.

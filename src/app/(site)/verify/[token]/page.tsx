@@ -120,11 +120,12 @@ export default async function VerifyInvoicePage({
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={COMPANY.logoPath}
-            alt="Ideal Roofing System — Your roof is our proof"
-            className="h-16 w-auto"
+            alt="Ideal Roofing System"
+            className="h-14 w-auto rounded-sm"
           />
-          <div className="text-sm font-semibold text-blue-100 border-l border-white/30 pl-3">
-            Proforma Invoice Verification
+          <div className="border-l border-white/30 pl-3">
+            <div className="font-bold text-base sm:text-lg leading-tight tracking-wide">IDEAL ROOFING SYSTEM</div>
+            <div className="text-xs sm:text-sm font-semibold text-blue-100">Proforma Invoice Verification</div>
           </div>
         </div>
 
