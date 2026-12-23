@@ -9,6 +9,10 @@ import type { InvoiceRow } from './db'
  * issued FROM a deposit (receipts.deposit_id set) are not mirrored, because that
  * payment is already in the deposit tracker.
  *
+ * Multi-PI receipts (receipt_allocations rows): one mirrored deposit row PER allocated PI,
+ * amount = the amount applied to that PI. Voiding removes every mirrored row of the receipt;
+ * restoring recreates them. Balances are recalculated for every affected PI.
+ *
  * The balance on every deposit row of a PI = PI total - all counted deposits on that PI
  * (manual deposits + deposits whose receipt is not voided).
  */
@@ -55,7 +59,113 @@ export async function recalcInvoiceDepositBalances(db: D1Database, invoiceId: st
     .run()
 }
 
-export type ReceiptDepositSyncResult = 'created' | 'exists' | 'removed' | 'skipped' | 'covered-by-manual-deposit'
+export type ReceiptDepositSyncResult =
+  | 'created'
+  | 'exists'
+  | 'removed'
+  | 'skipped'
+  | 'covered-by-manual-deposit'
+  | 'multi-created'
+  | 'multi-exists'
+  | 'multi-removed'
+
+interface AllocationForDeposit {
+  invoice_id: string
+  pi_number: string
+  pi_total: number
+  amount_applied: number
+}
+
+export function multiReceiptDepositNote(
+  r: Pick<ReceiptForDeposit, 'receipt_number' | 'payment_method' | 'payment_reference'>,
+  piNumbers: string[]
+): string {
+  const ref = (r.payment_reference || '').trim()
+  return (
+    'From e-receipt #' +
+    r.receipt_number +
+    ' (combined payment for PI #' +
+    piNumbers.join(', #') +
+    ', ' +
+    r.payment_method +
+    ')' +
+    (ref ? ' - ' + ref : '')
+  )
+}
+
+async function loadAllocations(db: D1Database, receiptId: string): Promise<AllocationForDeposit[]> {
+  const res = await db
+    .prepare(
+      'SELECT invoice_id, pi_number, pi_total, amount_applied FROM receipt_allocations WHERE receipt_id = ? ORDER BY sort_order ASC'
+    )
+    .bind(receiptId)
+    .all<AllocationForDeposit>()
+  return res.results ?? []
+}
+
+async function recalcMany(db: D1Database, invoiceIds: Iterable<string | null>): Promise<void> {
+  for (const id of new Set([...invoiceIds].filter((x): x is string => !!x))) {
+    await recalcInvoiceDepositBalances(db, id)
+  }
+}
+
+async function syncMultiPiReceipt(
+  db: D1Database,
+  r: ReceiptForDeposit,
+  allocs: AllocationForDeposit[],
+  actorUserId?: string | null
+): Promise<ReceiptDepositSyncResult> {
+  const mirrored = await db
+    .prepare('SELECT id, invoice_id FROM deposits WHERE receipt_id = ?')
+    .bind(r.id)
+    .all<{ id: string; invoice_id: string | null }>()
+  const mirroredRows = mirrored.results ?? []
+
+  if (r.is_voided) {
+    if (!mirroredRows.length) return 'skipped'
+    await db.prepare('DELETE FROM deposits WHERE receipt_id = ?').bind(r.id).run()
+    await recalcMany(db, [...allocs.map((a) => a.invoice_id), ...mirroredRows.map((m) => m.invoice_id)])
+    return 'multi-removed'
+  }
+
+  const createdBy = r.created_by_user_id || actorUserId
+  let inserted = 0
+  if (createdBy) {
+    const note = multiReceiptDepositNote(r, allocs.map((a) => a.pi_number))
+    for (const a of allocs) {
+      if (mirroredRows.some((m) => m.invoice_id === a.invoice_id)) continue
+      const paid = Math.round(Number(a.amount_applied) || 0)
+      if (paid <= 0) continue
+      const inv = await db
+        .prepare('SELECT id, customer_name, invoice_number, total_cost FROM invoices WHERE id = ? LIMIT 1')
+        .bind(a.invoice_id)
+        .first<Pick<InvoiceRow, 'id' | 'customer_name' | 'invoice_number' | 'total_cost'>>()
+      await db
+        .prepare(
+          `INSERT OR IGNORE INTO deposits (
+             id, deposit_date, client_name, invoice_id, invoice_number_text, total_cost, amount_paid, balance_amount,
+             delivery_status, notes, created_by_user_id, receipt_id, source
+           ) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 'Not Delivered', ?, ?, ?, 'receipt')`
+        )
+        .bind(
+          'rcpt-dep-' + r.id + '-' + a.invoice_id,
+          r.receipt_date,
+          inv?.customer_name || r.customer_name,
+          a.invoice_id,
+          inv ? String(inv.invoice_number) : a.pi_number,
+          inv ? inv.total_cost : Math.round(Number(a.pi_total) || 0),
+          paid,
+          note,
+          createdBy,
+          r.id
+        )
+        .run()
+      inserted++
+    }
+  }
+  await recalcMany(db, [...allocs.map((a) => a.invoice_id), ...mirroredRows.map((m) => m.invoice_id)])
+  return inserted > 0 ? 'multi-created' : 'multi-exists'
+}
 
 export async function syncDepositForReceipt(
   db: D1Database,
@@ -63,7 +173,12 @@ export async function syncDepositForReceipt(
   actorUserId?: string | null
 ): Promise<ReceiptDepositSyncResult> {
   const r = await db.prepare('SELECT * FROM receipts WHERE id = ? LIMIT 1').bind(receiptId).first<ReceiptForDeposit>()
-  if (!r || !r.invoice_id) return 'skipped'
+  if (!r) return 'skipped'
+
+  const allocs = await loadAllocations(db, r.id)
+  if (allocs.length > 0) return syncMultiPiReceipt(db, r, allocs, actorUserId)
+
+  if (!r.invoice_id) return 'skipped'
 
   const existing = await db
     .prepare('SELECT id, invoice_id FROM deposits WHERE receipt_id = ? LIMIT 1')

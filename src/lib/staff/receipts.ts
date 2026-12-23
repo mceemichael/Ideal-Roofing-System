@@ -319,7 +319,23 @@ export interface ReceiptRow {
   updated_at: string
 }
 
-export type ReceiptOut = ReceiptRow & { items: ReceiptItem[] }
+/** Multi-PI receipts carry their allocation breakdown (see receipt-allocations.ts). */
+export type ReceiptOut = ReceiptRow & {
+  items: ReceiptItem[]
+  allocations?: Array<{
+    id: string
+    receipt_id: string
+    invoice_id: string
+    pi_number: string
+    category_name: string
+    pi_total: number
+    previously_paid: number
+    amount_applied: number
+    balance_after: number
+    sort_order: number
+    created_at: string
+  }>
+}
 
 export function receiptOut(row: ReceiptRow): ReceiptOut {
   return { ...row, items: normalizeReceiptItems(row.items_json) }

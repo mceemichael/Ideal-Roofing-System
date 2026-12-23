@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { COMPANY, THANK_YOU_TEXT, formatDisplayDate } from '@/lib/staff/constants'
 import { RECEIPT_NOTE_TEXT, type ReceiptOut } from '@/lib/staff/receipts'
+import { displayPiNumbers } from '@/lib/staff/receipt-allocations'
 import {
   RECEIPT_STAMP_DATE_SLOT,
   formatReceiptStampDate,
@@ -39,6 +40,8 @@ export default function ReceiptPrintView({ receipt, qrSvg = null }: Props) {
   const items = receipt.items || []
   const paid = receipt.payment_status === 'PAID'
   const showStamp = shouldShowReceiptStamp(receipt)
+  const allocations = receipt.allocations ?? []
+  const multiPi = allocations.length >= 2
 
   return (
     <div className="min-h-screen bg-slate-100 py-6 px-3 sm:px-6 print:bg-white print:p-0">
@@ -153,7 +156,8 @@ export default function ReceiptPrintView({ receipt, qrSvg = null }: Props) {
               </p>
               {receipt.pi_number && (
                 <p>
-                  <span className="font-semibold">Proforma Invoice No:</span> #{receipt.pi_number}
+                  <span className="font-semibold">{multiPi ? 'Proforma Invoice Nos:' : 'Proforma Invoice No:'}</span>{' '}
+                  {displayPiNumbers(receipt.pi_number)}
                 </p>
               )}
               <p>
@@ -264,6 +268,64 @@ export default function ReceiptPrintView({ receipt, qrSvg = null }: Props) {
             </tbody>
           </table>
         </section>
+
+        {/* Payment allocation breakdown (combined receipts covering 2+ PIs only) */}
+        {multiPi && (
+          <section className="mb-3" data-testid="receipt-allocation-breakdown">
+            <div className="bg-[#DADADA] text-black font-bold text-center text-[12pt] tracking-wide px-2.5 py-1 mb-1">
+              PAYMENT ALLOCATION BREAKDOWN
+            </div>
+            <table className="invoice-items-table w-full table-fixed border-collapse border border-[#d1d5db] text-[10pt]">
+              <colgroup>
+                <col className="w-[16%]" />
+                <col className="w-[24%]" />
+                <col className="w-[20%]" />
+                <col className="w-[22%]" />
+                <col className="w-[18%]" />
+              </colgroup>
+              <thead>
+                <tr className="bg-[#828288] text-white font-bold">
+                  <th className="border border-[#6b7280] px-2 py-1 text-left">PI No</th>
+                  <th className="border border-[#6b7280] px-2 py-1 text-left">Category</th>
+                  <th className="border border-[#6b7280] px-2 py-1 text-right">PI Total</th>
+                  <th className="border border-[#6b7280] px-2 py-1 text-right">Applied on This Receipt</th>
+                  <th className="border border-[#6b7280] px-2 py-1 text-right">Remaining Balance</th>
+                </tr>
+              </thead>
+              <tbody>
+                {allocations.map((a) => (
+                  <tr key={a.id || a.invoice_id}>
+                    <td className="border border-[#d1d5db] px-2 py-1 font-semibold text-slate-900 whitespace-nowrap">#{a.pi_number}</td>
+                    <td className="border border-[#d1d5db] px-2 py-1 text-slate-900">{a.category_name || '—'}</td>
+                    <td className="border border-[#d1d5db] px-2 py-1 text-right tabular-nums whitespace-nowrap">{naira2(a.pi_total)}</td>
+                    <td className="border border-[#d1d5db] px-2 py-1 text-right tabular-nums font-semibold bg-[#f3f4f6] whitespace-nowrap">
+                      {naira2(a.amount_applied)}
+                    </td>
+                    <td
+                      className={
+                        'border border-[#d1d5db] px-2 py-1 text-right tabular-nums whitespace-nowrap ' +
+                        (a.balance_after > 0 ? 'text-red-700' : 'text-slate-900')
+                      }
+                    >
+                      {naira2(a.balance_after)}
+                    </td>
+                  </tr>
+                ))}
+                <tr className="bg-slate-50 font-bold">
+                  <td colSpan={3} className="border border-[#d1d5db] px-2 py-1 text-right text-slate-700">
+                    Total Applied (This Receipt)
+                  </td>
+                  <td className="border border-[#d1d5db] px-2 py-1 text-right tabular-nums bg-[#f3f4f6] whitespace-nowrap">
+                    {naira2(allocations.reduce((s, a) => s + (Number(a.amount_applied) || 0), 0))}
+                  </td>
+                  <td className="border border-[#d1d5db] px-2 py-1 text-right tabular-nums bg-[#f3f4f6] whitespace-nowrap">
+                    {naira2(allocations.reduce((s, a) => s + (Number(a.balance_after) || 0), 0))}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </section>
+        )}
 
         {/* Amount in words */}
         <div className="mb-3 px-0.5 text-xs sm:text-[13px]">

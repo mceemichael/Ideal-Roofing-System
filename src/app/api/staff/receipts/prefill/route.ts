@@ -7,6 +7,11 @@ import {
   type ReceiptItem,
   type ReceiptRow,
 } from '@/lib/staff/receipts'
+import {
+  allocatedReceiptsForInvoice,
+  invoicePaidSummary,
+  type PreviousReceiptForInvoice,
+} from '@/lib/staff/receipt-allocations'
 
 export const dynamic = 'force-dynamic'
 
@@ -213,17 +218,31 @@ export async function GET(req: NextRequest) {
         .all<Pick<ReceiptRow, 'id' | 'receipt_number' | 'receipt_date' | 'amount_paid_now' | 'total_paid_to_date'>>()
       previous = res.results
     }
-    const previouslyReceipted = round2(previous.reduce((a, r) => a + (Number(r.amount_paid_now) || 0), 0))
+    let previouslyReceipted = round2(previous.reduce((a, r) => a + (Number(r.amount_paid_now) || 0), 0))
+
+    // Multi-PI receipts: add what combined receipts applied to THIS PI (counted by its share only,
+    // and never twice if the same receipt is already listed above).
+    let paidOnPi: number | null = null
+    let previousReceiptsOut: Array<(typeof previous)[number] | PreviousReceiptForInvoice> = previous
+    if (invoice) {
+      const allocated = await allocatedReceiptsForInvoice(db, invoice.id)
+      const seen = new Set(previous.map((r) => r.id))
+      const extra = allocated.filter((a) => !seen.has(a.id))
+      if (extra.length) {
+        previouslyReceipted = round2(previouslyReceipted + extra.reduce((a, r) => a + r.allocated, 0))
+        previousReceiptsOut = [...previous, ...extra].sort(
+          (a, b) => Number(a.receipt_number) - Number(b.receipt_number)
+        )
+      }
+      paidOnPi = (await invoicePaidSummary(db, invoice.id)).total
+    }
 
     // Amount paid now suggestion
     if (source === 'invoice') {
       if (previouslyReceipted > 0) {
         paidNow = Math.max(0, round2(totalOrder - previouslyReceipted))
       } else {
-        const dep = await db
-          .prepare('SELECT COALESCE(SUM(amount_paid), 0) AS paid FROM deposits WHERE invoice_id = ?')
-          .bind(invoice!.id)
-          .first<{ paid: number }>()
+        const dep = { paid: paidOnPi ?? 0 }
         const salesPaid = round2(piSales.reduce((a, s) => a + (s.amount_paid ?? 0), 0))
         paidNow = Math.max(dep?.paid ?? 0, salesPaid)
         paidBy = piSales.find((s) => s.paid_by)?.paid_by ?? null
@@ -254,7 +273,16 @@ export async function GET(req: NextRequest) {
         total_paid_to_date: totalPaidToDate,
         payment_method: mapPaidByToPaymentMethod(paidBy),
         source_date: sourceDate,
-        previous_receipts: previous,
+        previous_receipts: previousReceiptsOut,
+        paid_on_pi: paidOnPi,
+        category_name: invoice
+          ? (
+              await db
+                .prepare('SELECT label FROM categories WHERE key = ? LIMIT 1')
+                .bind(invoice.category_key)
+                .first<{ label: string }>()
+            )?.label ?? invoice.category_key
+          : null,
         invoice_voided: invoice ? invoice.status === 'void' : false,
         sale_voided: sale ? sale.is_voided === 1 : false,
       },

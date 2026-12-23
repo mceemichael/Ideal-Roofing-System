@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server'
 import { requireAdminAuth, staffJson } from '@/lib/staff/auth'
 import { receiptOut, type ReceiptRow } from '@/lib/staff/receipts'
 import { syncDepositForReceipt } from '@/lib/staff/receipt-deposits'
+import { loadReceiptAllocations } from '@/lib/staff/receipt-allocations'
 
 export const dynamic = 'force-dynamic'
 
@@ -55,7 +56,8 @@ export async function POST(
     }
 
     const updated = await auth.db.prepare('SELECT * FROM receipts WHERE id = ?').bind(existing.id).first<ReceiptRow>()
-    return staffJson({ ok: true, receipt: updated ? receiptOut(updated) : null, depositSync })
+    const allocations = updated ? await loadReceiptAllocations(auth.db, updated.id) : []
+    return staffJson({ ok: true, receipt: updated ? { ...receiptOut(updated), allocations } : null, depositSync })
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Failed to void receipt'
     return staffJson({ error: message }, 500)

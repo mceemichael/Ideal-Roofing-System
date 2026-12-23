@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server'
 import { requireStaffAuth, staffJson } from '@/lib/staff/auth'
 import { receiptOut, type ReceiptRow } from '@/lib/staff/receipts'
+import { loadReceiptAllocations } from '@/lib/staff/receipt-allocations'
 
 export const dynamic = 'force-dynamic'
 
@@ -19,7 +20,8 @@ export async function GET(
       .bind(id, id.replace(/^#/, ''))
       .first<ReceiptRow>()
     if (!row) return staffJson({ error: 'Receipt not found' }, 404)
-    return staffJson({ receipt: receiptOut(row) })
+    const allocations = await loadReceiptAllocations(auth.db, row.id)
+    return staffJson({ receipt: { ...receiptOut(row), allocations } })
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Failed to load receipt'
     return staffJson({ error: message }, 500)

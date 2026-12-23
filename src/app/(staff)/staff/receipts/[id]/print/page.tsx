@@ -5,6 +5,7 @@ import ReceiptPrintView from '@/components/staff/ReceiptPrintView'
 import QRCode from 'qrcode'
 import { buildVerifyUrl, isValidVerifyTokenFormat } from '@/lib/staff/verify'
 import { receiptOut, type ReceiptRow } from '@/lib/staff/receipts'
+import { loadReceiptAllocations } from '@/lib/staff/receipt-allocations'
 
 export const dynamic = 'force-dynamic'
 
@@ -39,5 +40,7 @@ export default async function StaffReceiptPrintPage({
     })
   }
 
-  return <ReceiptPrintView receipt={receiptOut(row)} qrSvg={qrSvg} />
+  const allocations = await loadReceiptAllocations(db, row.id)
+
+  return <ReceiptPrintView receipt={{ ...receiptOut(row), allocations }} qrSvg={qrSvg} />
 }

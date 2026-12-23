@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { getStaffDb } from '@/lib/staff/db'
+import { displayPiNumbers, type ReceiptAllocationRow } from '@/lib/staff/receipt-allocations'
 import {
   BANK_ACCOUNTS,
   COMPANY,
@@ -67,6 +68,7 @@ async function loadInvoice(token: string): Promise<PublicInvoice | null> {
 
 /** Only public-safe receipt columns: no customer phone, no staff IDs, no internal links. */
 interface PublicReceipt {
+  id: string
   receipt_number: string
   receipt_date: string
   pi_number: string | null
@@ -80,21 +82,37 @@ interface PublicReceipt {
   payment_status: 'PAID' | 'PART PAID'
   is_voided: number
   voided_at: string | null
+  /** Multi-PI receipts: how the combined payment was split across the covered PIs. */
+  allocations?: Array<Pick<ReceiptAllocationRow, 'pi_number' | 'category_name' | 'pi_total' | 'amount_applied' | 'balance_after'>>
 }
 
 async function loadReceipt(token: string): Promise<PublicReceipt | null> {
   if (!isValidVerifyTokenFormat(token)) return null
   try {
     const db = await getStaffDb()
-    return await db
+    const row = await db
       .prepare(
-        'SELECT receipt_number, receipt_date, pi_number, customer_name, description,' +
+        'SELECT id, receipt_number, receipt_date, pi_number, customer_name, description,' +
           ' total_order_amount, amount_paid_now, total_paid_to_date, balance_remaining,' +
           ' payment_method, payment_status, is_voided, voided_at' +
           ' FROM receipts WHERE verify_token = ? LIMIT 1'
       )
       .bind(token)
       .first<PublicReceipt>()
+    if (row) {
+      try {
+        const allocs = await db
+          .prepare(
+            'SELECT pi_number, category_name, pi_total, amount_applied, balance_after FROM receipt_allocations WHERE receipt_id = ? ORDER BY sort_order ASC'
+          )
+          .bind(row.id)
+          .all<Pick<ReceiptAllocationRow, 'pi_number' | 'category_name' | 'pi_total' | 'amount_applied' | 'balance_after'>>()
+        row.allocations = allocs.results ?? []
+      } catch {
+        row.allocations = []
+      }
+    }
+    return row
   } catch {
     return null
   }
@@ -298,7 +316,12 @@ export default async function VerifyInvoicePage({
                 <Row label="Receipt Number" value={'#' + receipt.receipt_number} />
                 <Row label="Receipt Date" value={formatDisplayDate(receipt.receipt_date)} />
                 <Row label="Customer Name" value={receipt.customer_name} />
-                {receipt.pi_number && <Row label="Proforma Invoice No" value={'#' + receipt.pi_number} />}
+                {receipt.pi_number && (
+                  <Row
+                    label={(receipt.allocations?.length ?? 0) >= 2 ? 'Proforma Invoice Nos' : 'Proforma Invoice No'}
+                    value={displayPiNumbers(receipt.pi_number)}
+                  />
+                )}
                 {receipt.description && <Row label="Payment For" value={receipt.description} />}
                 <Row label="Amount Paid (NGN)" value={formatNairaExact(receipt.amount_paid_now)} />
                 <Row label="Total Order Amount (NGN)" value={formatNairaExact(receipt.total_order_amount)} />
@@ -313,6 +336,34 @@ export default async function VerifyInvoicePage({
                   <Row label="Voided Date" value={formatVoidedDate(receipt.voided_at)} />
                 )}
               </div>
+
+              {(receipt.allocations?.length ?? 0) >= 2 && (
+                <div className="overflow-x-auto">
+                  <div className="text-xs font-bold uppercase tracking-wide text-slate-600 mb-1">Payment Allocation Breakdown</div>
+                  <table className="w-full text-xs sm:text-sm border border-slate-200">
+                    <thead className="bg-slate-100 text-slate-700">
+                      <tr>
+                        <th className="px-2 py-1 text-left">PI #</th>
+                        <th className="px-2 py-1 text-left">Category</th>
+                        <th className="px-2 py-1 text-right">PI Total</th>
+                        <th className="px-2 py-1 text-right">Applied</th>
+                        <th className="px-2 py-1 text-right">Balance</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {receipt.allocations!.map((a) => (
+                        <tr key={a.pi_number} className="border-t border-slate-200">
+                          <td className="px-2 py-1 font-semibold">#{a.pi_number}</td>
+                          <td className="px-2 py-1">{a.category_name || '—'}</td>
+                          <td className="px-2 py-1 text-right tabular-nums">{formatNairaExact(a.pi_total)}</td>
+                          <td className="px-2 py-1 text-right tabular-nums font-semibold">{formatNairaExact(a.amount_applied)}</td>
+                          <td className="px-2 py-1 text-right tabular-nums">{formatNairaExact(a.balance_after)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
 
               {receipt.is_voided && (
                 <p className="text-sm text-slate-700">
