@@ -68,7 +68,7 @@ export default function InvoicePrintView({
           </div>
         )}
 
-        {/* Header: white background, official logo (already shows the company name) + contact block */}
+        {/* Header: white background, official logo + company name and contact block */}
         <header className="flex items-center gap-5 bg-white pb-3 border-b border-slate-200">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
@@ -77,6 +77,12 @@ export default function InvoicePrintView({
             className="h-24 w-auto shrink-0 object-contain"
           />
           <div className="flex-1 text-center text-black pr-4">
+            <h1
+              className="text-2xl sm:text-[26px] font-bold tracking-wide text-black leading-tight"
+              style={{ fontFamily: 'Georgia, "Times New Roman", serif' }}
+            >
+              {COMPANY.name}
+            </h1>
             <p className="text-xs sm:text-[13px] mt-0.5">{COMPANY.address}</p>
             <p className="text-[11px] sm:text-xs">{COMPANY.contactLine}</p>
             <p className="text-[11px] sm:text-xs font-semibold">{COMPANY.tin}</p>
@@ -238,7 +244,7 @@ export default function InvoicePrintView({
             {BANK_ACCOUNTS.map((acct) => (
               <div key={acct.bank} className="px-2 py-2">
                 <div className="font-bold text-slate-900">{acct.bank}</div>
-                <div className="font-extrabold text-sm tracking-wide text-[#a64d2e] tabular-nums">
+                <div className="font-extrabold text-sm tracking-wide text-[#d6336c] tabular-nums">
                   {acct.accountNumber}
                 </div>
                 <div className="text-[11px] text-slate-700">{acct.accountName}</div>
