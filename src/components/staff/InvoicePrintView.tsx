@@ -160,13 +160,21 @@ export default function InvoicePrintView({
             ITEMS DESCRIPTION
           </div>
           <table className="invoice-items-table w-full table-fixed border-collapse border border-[#d1d5db] text-[10pt]">
+            {/* Balanced column widths: Item 48%, Quantity 12%, Unit 10%, Unit Price 14%, Amount 16% */}
+            <colgroup>
+              <col className="w-[48%]" />
+              <col className="w-[12%]" />
+              <col className="w-[10%]" />
+              <col className="w-[14%]" />
+              <col className="w-[16%]" />
+            </colgroup>
             <thead>
               <tr className="bg-[#828288] text-white font-bold">
                 <th className="border border-[#6b7280] px-2.5 py-1.5 text-left">Item</th>
-                <th className="border border-[#6b7280] px-2 py-1.5 text-center w-20">Quantity</th>
-                <th className="border border-[#6b7280] px-1.5 py-1.5 text-center w-[15mm]">Unit</th>
-                <th className="border border-[#6b7280] px-2 py-1.5 text-right w-[24mm]">Unit Price</th>
-                <th className="border border-[#6b7280] px-2.5 py-1.5 text-right w-32">Amount</th>
+                <th className="border border-[#6b7280] px-2 py-1.5 text-center">Quantity</th>
+                <th className="border border-[#6b7280] px-1.5 py-1.5 text-center">Unit</th>
+                <th className="border border-[#6b7280] px-2 py-1.5 text-right">Unit Price</th>
+                <th className="border border-[#6b7280] px-2.5 py-1.5 text-right">Amount</th>
               </tr>
             </thead>
             <tbody>
