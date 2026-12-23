@@ -68,15 +68,15 @@ export default function InvoicePrintView({
           </div>
         )}
 
-        {/* Header: official logo (already shows the company name) on royal-blue brand banner */}
-        <header className="invoice-brand-header flex items-center gap-5 bg-[#004aad] text-white px-4 py-3 rounded-sm">
+        {/* Header: white background, official logo (already shows the company name) + contact block */}
+        <header className="flex items-center gap-5 bg-white pb-3 border-b border-slate-200">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={COMPANY.logoPath}
             alt="Ideal Roofing System — Your roof is our proof"
             className="h-24 w-auto shrink-0 object-contain"
           />
-          <div className="flex-1 text-center text-white">
+          <div className="flex-1 text-center text-black pr-4">
             <p className="text-xs sm:text-[13px] mt-0.5">{COMPANY.address}</p>
             <p className="text-[11px] sm:text-xs">{COMPANY.contactLine}</p>
             <p className="text-[11px] sm:text-xs font-semibold">{COMPANY.tin}</p>
@@ -86,8 +86,8 @@ export default function InvoicePrintView({
         {/* Proforma Title + Invoice # + Issue Date */}
         <div className="flex flex-wrap items-center justify-between mt-3 mb-3 gap-2">
           <div>
-            <span className="inline-block bg-[#004aad] text-white text-xs font-bold uppercase tracking-wider px-3 py-1 rounded-sm">
-              PROFORMA INVOICE
+            <span className="inline-block bg-[#efefef] text-[#b88900] text-xs sm:text-[13px] font-bold uppercase tracking-wider px-3 py-1">
+              PROFORMA INVOICE #{invoice.invoice_number}
             </span>
             {invoice.status === 'void' && (
               <span className="ml-2 inline-block bg-red-600 text-white text-xs font-bold uppercase px-2 py-1 rounded-sm">
@@ -96,10 +96,6 @@ export default function InvoicePrintView({
             )}
           </div>
           <div className="text-right text-xs sm:text-[13px] leading-snug">
-            <div>
-              <span className="font-semibold text-slate-700">Invoice #: </span>
-              <span className="font-bold text-slate-900">{invoice.invoice_number}</span>
-            </div>
             <div>
               <span className="font-semibold text-slate-700">Issue Date: </span>
               <span className="font-semibold text-slate-900">
@@ -111,22 +107,22 @@ export default function InvoicePrintView({
 
         {/* BILL TO & FOR two-column gold-banner section */}
         <section className="grid grid-cols-2 gap-4 mb-4 text-xs sm:text-[13px]">
-          <div className="border border-slate-300">
-            <div className="bg-[#004aad] text-white font-bold px-2.5 py-1 uppercase tracking-wide text-xs">
+          <div>
+            <div className="bg-[#efefef] text-[#b88900] font-bold px-2.5 py-1 uppercase tracking-wide text-xs">
               BILL TO
             </div>
-            <div className="p-2.5 space-y-0.5 min-h-[76px]">
+            <div className="px-2.5 py-2 space-y-0.5 min-h-[64px]">
               <p className="font-bold text-slate-900">{invoice.customer_name}</p>
               {customerLocationLine && <p className="text-slate-800">{customerLocationLine}</p>}
               {invoice.customer_phone && <p className="text-slate-800">Tel: {invoice.customer_phone}</p>}
             </div>
           </div>
 
-          <div className="border border-slate-300">
-            <div className="bg-[#004aad] text-white font-bold px-2.5 py-1 uppercase tracking-wide text-xs">
+          <div>
+            <div className="bg-[#efefef] text-[#b88900] font-bold px-2.5 py-1 uppercase tracking-wide text-xs">
               FOR
             </div>
-            <div className="p-2.5 space-y-0.5 min-h-[76px]">
+            <div className="px-2.5 py-2 space-y-0.5 min-h-[64px]">
               {invoice.service_desc && (
                 <p>
                   <span className="font-semibold">Service:</span> {invoice.service_desc}
@@ -154,32 +150,32 @@ export default function InvoicePrintView({
 
         {/* Line Items Table */}
         <section className="mb-3">
-          <table className="w-full border-collapse border border-slate-400 text-xs sm:text-[13px]">
+          <table className="invoice-items-table w-full border-collapse border border-[#d1d5db] text-xs sm:text-[13px]">
             <thead>
-              <tr className="bg-[#004aad] text-white font-bold">
-                <th className="border border-slate-400 px-2.5 py-1.5 text-left">ITEM</th>
-                <th className="border border-slate-400 px-2 py-1.5 text-center w-20">Quantity</th>
-                <th className="border border-slate-400 px-2 py-1.5 text-center w-20">UNIT</th>
-                <th className="border border-slate-400 px-2.5 py-1.5 text-right w-28">UNIT PRICE</th>
-                <th className="border border-slate-400 px-2.5 py-1.5 text-right w-32">AMOUNT</th>
+              <tr className="bg-[#808080] text-white font-bold">
+                <th className="border border-[#6b7280] px-2.5 py-1.5 text-left">ITEM</th>
+                <th className="border border-[#6b7280] px-2 py-1.5 text-center w-20">Quantity</th>
+                <th className="border border-[#6b7280] px-2 py-1.5 text-center w-20">UNIT</th>
+                <th className="border border-[#6b7280] px-2.5 py-1.5 text-right w-28">UNIT PRICE</th>
+                <th className="border border-[#6b7280] px-2.5 py-1.5 text-right w-32">AMOUNT</th>
               </tr>
             </thead>
             <tbody>
               {items.map((item) => (
-                <tr key={item.id} className="even:bg-slate-50/50">
-                  <td className="border border-slate-300 px-2.5 py-1.5 font-medium text-slate-900">
+                <tr key={item.id}>
+                  <td className="border border-[#d1d5db] px-2.5 py-1.5 font-medium text-slate-900">
                     {item.item_name}
                   </td>
-                  <td className="border border-slate-300 px-2 py-1.5 text-center tabular-nums">
+                  <td className="border border-[#d1d5db] px-2 py-1.5 text-center tabular-nums">
                     {item.quantity}
                   </td>
-                  <td className="border border-slate-300 px-2 py-1.5 text-center text-slate-700">
+                  <td className="border border-[#d1d5db] px-2 py-1.5 text-center text-slate-700">
                     {item.unit || '—'}
                   </td>
-                  <td className="border border-slate-300 px-2.5 py-1.5 text-right tabular-nums bg-amber-50/60">
+                  <td className="border border-[#d1d5db] px-2.5 py-1.5 text-right tabular-nums bg-[#f3f4f6]">
                     {formatNumber(item.unit_price)}
                   </td>
-                  <td className="border border-slate-300 px-2.5 py-1.5 text-right tabular-nums font-medium bg-amber-50/80">
+                  <td className="border border-[#d1d5db] px-2.5 py-1.5 text-right tabular-nums font-medium bg-[#f3f4f6]">
                     {formatNumber(item.amount)}
                   </td>
                 </tr>
@@ -191,23 +187,23 @@ export default function InvoicePrintView({
                   <tr className="bg-slate-50">
                     <td
                       colSpan={4}
-                      className="border border-slate-400 px-2.5 py-1 text-right font-semibold text-slate-700"
+                      className="border border-[#d1d5db] px-2.5 py-1 text-right font-semibold text-slate-700"
                     >
                       SUBTOTAL
                     </td>
-                    <td className="border border-slate-400 px-2.5 py-1 text-right font-semibold tabular-nums">
+                    <td className="border border-[#d1d5db] px-2.5 py-1 text-right font-semibold tabular-nums bg-[#f3f4f6]">
                       {formatNaira(invoice.subtotal)}
                     </td>
                   </tr>
                   <tr className="bg-slate-50">
                     <td
                       colSpan={4}
-                      className="border border-slate-400 px-2.5 py-1 text-right font-semibold text-slate-700"
+                      className="border border-[#d1d5db] px-2.5 py-1 text-right font-semibold text-slate-700"
                     >
                       DISCOUNT
                       {invoice.discount_type === 'percent' ? ' (' + invoice.discount_value + '%)' : ''}
                     </td>
-                    <td className="border border-slate-400 px-2.5 py-1 text-right font-semibold text-red-700 tabular-nums">
+                    <td className="border border-[#d1d5db] px-2.5 py-1 text-right font-semibold text-red-700 tabular-nums bg-[#f3f4f6]">
                       -{formatNaira(invoice.discount_amount)}
                     </td>
                   </tr>
@@ -216,11 +212,11 @@ export default function InvoicePrintView({
               <tr>
                 <td
                   colSpan={4}
-                  className="border border-[#004aad] bg-[#004aad] text-white font-extrabold px-3 py-2 text-left tracking-wide uppercase"
+                  className="border border-[#b89300] bg-[#b89300] text-black font-extrabold px-3 py-2 text-right tracking-wide uppercase"
                 >
                   TOTAL COST
                 </td>
-                <td className="border border-[#004aad] bg-[#004aad] text-white font-extrabold px-3 py-2 text-right text-sm sm:text-base tabular-nums">
+                <td className="border border-[#d97736] bg-[#d97736] text-white font-extrabold px-3 py-2 text-right text-sm sm:text-base tabular-nums">
                   {formatNaira(invoice.total_cost)}
                 </td>
               </tr>
@@ -229,20 +225,20 @@ export default function InvoicePrintView({
         </section>
 
         {/* Red italic price review notice */}
-        <p className="text-[11px] italic text-red-700 leading-snug mb-3 px-0.5">
+        <p className="text-[11px] italic text-[#b91c1c] leading-snug mb-3 px-0.5">
           {PRICE_REVIEW_NOTICE}
         </p>
 
         {/* MAKE ALL PAYMENTS TO: 3-column bank accounts bar */}
-        <section className="border border-slate-400 mb-3">
-          <div className="bg-[#004aad] text-white font-bold text-xs px-2.5 py-1 uppercase tracking-wide text-center">
+        <section className="mb-3">
+          <div className="bg-[#ffc000] text-[#8b1a1a] font-bold text-xs px-2.5 py-1 uppercase tracking-wide text-center">
             MAKE ALL PAYMENTS TO:
           </div>
-          <div className="grid grid-cols-3 divide-x divide-slate-300 text-center text-xs bg-slate-50">
+          <div className="grid grid-cols-3 text-center text-xs bg-white">
             {BANK_ACCOUNTS.map((acct) => (
               <div key={acct.bank} className="px-2 py-2">
                 <div className="font-bold text-slate-900">{acct.bank}</div>
-                <div className="font-extrabold text-sm tracking-wide text-[#004aad] tabular-nums">
+                <div className="font-extrabold text-sm tracking-wide text-[#a64d2e] tabular-nums">
                   {acct.accountNumber}
                 </div>
                 <div className="text-[11px] text-slate-700">{acct.accountName}</div>
@@ -252,17 +248,17 @@ export default function InvoicePrintView({
         </section>
 
         {/* PAYMENT TERMS (with term #3 highlighted) */}
-        <section className="border border-slate-400 mb-3">
-          <div className="bg-[#004aad] text-white font-bold text-xs px-2.5 py-1 uppercase tracking-wide">
+        <section className="mb-3">
+          <div className="text-black font-extrabold text-sm sm:text-base uppercase tracking-wide px-0.5 mb-1">
             PAYMENT TERMS
           </div>
-          <div className="p-2.5 space-y-1 text-[11px] sm:text-xs leading-snug text-slate-900">
+          <div className="px-0.5 space-y-0.5 text-[11px] sm:text-xs leading-snug text-slate-900">
             {paymentTerms.map((term, idx) => (
               <p
                 key={idx}
                 className={
                   idx === 2
-                    ? 'bg-amber-100 border-l-4 border-[#EAB308] px-2 py-1 font-semibold text-slate-950'
+                    ? 'font-semibold text-slate-950'
                     : ''
                 }
               >
@@ -273,16 +269,16 @@ export default function InvoicePrintView({
         </section>
 
         {/* THANK YOU banner */}
-        <div className="bg-[#004aad] text-white font-extrabold text-center text-xs sm:text-sm py-1.5 tracking-wider uppercase mb-2">
+        <div className="bg-[#ffc000] text-black font-extrabold text-center text-xs sm:text-sm py-1.5 tracking-wider uppercase mb-2">
           {THANK_YOU_TEXT}
         </div>
 
         {/* Contact + Prepared by (+ QR verification) */}
-        <div className="flex flex-wrap items-center justify-between text-[11px] sm:text-xs text-slate-800 border-b border-slate-300 pb-2 mb-2 gap-2">
+        <div className="flex flex-wrap items-center justify-between text-[11px] sm:text-xs text-slate-800 pb-2 mb-1 gap-2">
           {qrSvg && (
             <div className="flex items-center gap-2 shrink-0">
               <div
-                className="w-[78px] h-[78px] [&>svg]:w-full [&>svg]:h-full"
+                className="w-[70px] h-[70px] [&>svg]:w-full [&>svg]:h-full"
                 aria-label="QR code to verify this invoice"
                 dangerouslySetInnerHTML={{ __html: qrSvg }}
               />
@@ -294,17 +290,17 @@ export default function InvoicePrintView({
               </div>
             </div>
           )}
-          <span>Questions? Call or email using the contact details above.</span>
-          <span>
-            <span className="font-semibold">Prepared by:</span>{' '}
-            <span className="font-bold text-slate-950">{invoice.prepared_by}</span>
+          {!qrSvg && <span>Questions? Call or email using the contact details above.</span>}
+          <span className="ml-auto text-center">
+            <span className="block text-[10px] text-slate-600">Prepared by:</span>
+            <span className="mt-0.5 inline-block min-w-[140px] border border-slate-300 px-3 py-1 font-bold text-slate-950">{invoice.prepared_by}</span>
           </span>
         </div>
 
         {/* Unit guide & NGN proforma disclaimer */}
         <footer className="text-[10px] text-slate-600 leading-snug space-y-1">
           <p>{UNIT_GUIDE}</p>
-          <p className="font-medium text-slate-700">{PROFORMA_DISCLAIMER}</p>
+          <p className="italic text-[#9f1239]">{PROFORMA_DISCLAIMER}</p>
         </footer>
       </article>
     </div>
