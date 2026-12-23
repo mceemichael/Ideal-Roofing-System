@@ -156,17 +156,17 @@ export default function InvoicePrintView({
 
         {/* Line Items Table */}
         <section className="mb-3">
-          <div className="bg-[#DADADA] text-black font-bold text-xs sm:text-[13px] tracking-wide px-2.5 py-1 mb-1">
-            Items Description
+          <div className="bg-[#DADADA] text-black font-bold text-center text-[12pt] tracking-wide px-2.5 py-1 mb-1">
+            ITEMS DESCRIPTION
           </div>
-          <table className="invoice-items-table w-full border-collapse border border-[#d1d5db] text-xs sm:text-[13px]">
+          <table className="invoice-items-table w-full table-fixed border-collapse border border-[#d1d5db] text-[10pt]">
             <thead>
               <tr className="bg-[#828288] text-white font-bold">
-                <th className="border border-[#6b7280] px-2.5 py-1.5 text-left">ITEM</th>
+                <th className="border border-[#6b7280] px-2.5 py-1.5 text-left">Item</th>
                 <th className="border border-[#6b7280] px-2 py-1.5 text-center w-20">Quantity</th>
-                <th className="border border-[#6b7280] px-2 py-1.5 text-center w-20">UNIT</th>
-                <th className="border border-[#6b7280] px-2.5 py-1.5 text-right w-28">UNIT PRICE</th>
-                <th className="border border-[#6b7280] px-2.5 py-1.5 text-right w-32">AMOUNT</th>
+                <th className="border border-[#6b7280] px-1.5 py-1.5 text-center w-[15mm]">Unit</th>
+                <th className="border border-[#6b7280] px-2 py-1.5 text-right w-[24mm]">Unit Price</th>
+                <th className="border border-[#6b7280] px-2.5 py-1.5 text-right w-32">Amount</th>
               </tr>
             </thead>
             <tbody>
@@ -178,10 +178,10 @@ export default function InvoicePrintView({
                   <td className="border border-[#d1d5db] px-2 py-1.5 text-center tabular-nums">
                     {item.quantity}
                   </td>
-                  <td className="border border-[#d1d5db] px-2 py-1.5 text-center text-slate-700">
+                  <td className="border border-[#d1d5db] px-1.5 py-1.5 text-center text-slate-700 whitespace-nowrap">
                     {item.unit || '—'}
                   </td>
-                  <td className="border border-[#d1d5db] px-2.5 py-1.5 text-right tabular-nums bg-[#f3f4f6]">
+                  <td className="border border-[#d1d5db] px-2 py-1.5 text-right tabular-nums bg-[#f3f4f6] whitespace-nowrap">
                     {formatNumber(item.unit_price)}
                   </td>
                   <td className="border border-[#d1d5db] px-2.5 py-1.5 text-right tabular-nums font-medium bg-[#f3f4f6]">
