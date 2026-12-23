@@ -50,6 +50,7 @@ function edgeCacheable(req: Request, url: URL): boolean {
   // Never edge-cache private staff portal requests or subdomain traffic.
   if (url.hostname === 'staff.idealroofingsystem.com') return false
   const p = url.pathname
+  if (p === '/verify' || p.startsWith('/verify/')) return false
   if (p.startsWith('/staff') || p.startsWith('/api/') || p.startsWith('/studio') || p.startsWith('/_next/data/')) return false
   if (p.startsWith('/wp-content/uploads/')) return false
   if (req.headers.has('authorization') || req.headers.get('cookie')?.includes('irs_staff_session=')) return false

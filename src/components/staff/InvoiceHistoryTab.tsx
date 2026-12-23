@@ -11,6 +11,7 @@ import type {
   SafeStaffUser,
 } from '@/lib/staff/db'
 import { buildInvoiceDuplicateDraft, isNegotiatedRate, type InvoiceDuplicateDraft } from '@/lib/staff/duplicate'
+import { buildVerifyUrl, isValidVerifyTokenFormat } from '@/lib/staff/verify'
 
 type InvoiceWithCat = InvoiceRow & { category_label?: string; has_negotiated_rates?: number }
 
@@ -40,6 +41,7 @@ export default function InvoiceHistoryTab({
   const [duplicatingId, setDuplicatingId] = useState<string | null>(null)
   const [detail, setDetail] = useState<{ invoice: InvoiceWithCat; items: InvoiceItemRow[] } | null>(null)
   const [detailLoadingId, setDetailLoadingId] = useState<string | null>(null)
+  const [verifyCopied, setVerifyCopied] = useState(false)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -117,7 +119,18 @@ export default function InvoiceHistoryTab({
     }
   }
 
+  async function copyVerifyLink(url: string) {
+    try {
+      await navigator.clipboard.writeText(url)
+      setVerifyCopied(true)
+      setTimeout(() => setVerifyCopied(false), 2500)
+    } catch {
+      window.prompt('Copy this verification link:', url)
+    }
+  }
+
   async function handleDetails(inv: InvoiceWithCat) {
+    setVerifyCopied(false)
     setDetailLoadingId(inv.id)
     setError(null)
     try {
@@ -411,6 +424,32 @@ export default function InvoiceHistoryTab({
                 Total: {formatNaira(detail.invoice.total_cost)}
               </div>
             </div>
+
+            {isValidVerifyTokenFormat(detail.invoice.verify_token) && (
+              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700 space-y-2">
+                <div className="font-semibold text-slate-900">Customer verification link (QR code on the PDF)</div>
+                <div className="break-all font-mono text-[11px]">
+                  {buildVerifyUrl(detail.invoice.verify_token as string)}
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <a
+                    href={buildVerifyUrl(detail.invoice.verify_token as string)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="rounded-md border border-[#004aad] text-[#004aad] hover:bg-blue-50 font-semibold px-3 py-1.5"
+                  >
+                    Verify Page
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => copyVerifyLink(buildVerifyUrl(detail.invoice.verify_token as string))}
+                    className="rounded-md border border-slate-300 hover:bg-white font-semibold px-3 py-1.5"
+                  >
+                    {verifyCopied ? 'Copied!' : 'Copy Verify Link'}
+                  </button>
+                </div>
+              </div>
+            )}
 
             <div className="flex justify-end gap-2">
               <Link

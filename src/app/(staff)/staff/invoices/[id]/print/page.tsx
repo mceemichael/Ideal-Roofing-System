@@ -2,6 +2,8 @@ import { notFound, redirect } from 'next/navigation'
 import { getCurrentUser } from '@/lib/staff/auth'
 import { getStaffDb, type CategoryRow, type InvoiceItemRow, type InvoiceRow } from '@/lib/staff/db'
 import InvoicePrintView from '@/components/staff/InvoicePrintView'
+import QRCode from 'qrcode'
+import { buildVerifyUrl, isValidVerifyTokenFormat } from '@/lib/staff/verify'
 
 export const dynamic = 'force-dynamic'
 
@@ -37,11 +39,24 @@ export default async function StaffInvoicePrintPage({
       .first<CategoryRow>(),
   ])
 
+  // Locally generated SVG QR code (no external QR image service)
+  let qrSvg: string | null = null
+  let verifyUrl: string | null = null
+  if (isValidVerifyTokenFormat(invoice.verify_token)) {
+    verifyUrl = buildVerifyUrl(invoice.verify_token)
+    qrSvg = await QRCode.toString(verifyUrl, {
+      type: 'svg',
+      margin: 1,
+      errorCorrectionLevel: 'M',
+    })
+  }
+
   return (
     <InvoicePrintView
       invoice={invoice}
       items={itemsRes.results}
       category={category ?? null}
+      qrSvg={qrSvg}
     />
   )
 }

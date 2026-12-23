@@ -33,6 +33,12 @@
     display: none !important;
   }
 
+  .invoice-brand-header,
+  .invoice-sheet [class*="bg-[#004aad]"] {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
   .invoice-sheet {
     box-shadow: none !important;
     border: none !important;

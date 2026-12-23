@@ -113,7 +113,7 @@ export default function StaffPortalApp({ initialUser }: Props) {
             <img
               src={COMPANY.logoPath}
               alt="Ideal Roofing System"
-              className="h-9 w-auto rounded bg-white p-0.5"
+              className="h-10 w-auto rounded-sm"
             />
             <div>
               <div className="font-bold text-sm sm:text-base leading-tight">

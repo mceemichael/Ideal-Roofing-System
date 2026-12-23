@@ -67,6 +67,8 @@ export interface InvoiceRow {
   void_reason: string | null
   voided_at: string | null
   created_at: string
+  /** Unguessable token for the public QR verification page (null only for un-backfilled rows). */
+  verify_token?: string | null
 }
 
 export interface InvoiceItemRow {

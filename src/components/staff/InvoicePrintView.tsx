@@ -19,9 +19,16 @@ interface Props {
   invoice: InvoiceRow
   items: InvoiceItemRow[]
   category: CategoryRow | null
+  /** Locally generated SVG QR code linking to the public verification page. */
+  qrSvg?: string | null
 }
 
-export default function InvoicePrintView({ invoice, items, category }: Props) {
+export default function InvoicePrintView({
+  invoice,
+  items,
+  category,
+  qrSvg = null,
+}: Props) {
   const paymentTerms = getPaymentTerms(category?.turnaround_hours ?? 12)
   const customerLocationLine = [invoice.customer_location, invoice.customer_state]
     .filter(Boolean)
@@ -61,24 +68,18 @@ export default function InvoicePrintView({ invoice, items, category }: Props) {
           </div>
         )}
 
-        {/* Header: Logo + Company Details */}
-        <header className="flex items-start gap-4 border-b-2 border-[#004aad] pb-3">
+        {/* Header: official logo (already shows the company name) on royal-blue brand banner */}
+        <header className="invoice-brand-header flex items-center gap-5 bg-[#004aad] text-white px-4 py-3 rounded-sm">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={COMPANY.logoPath}
-            alt="Ideal Roofing System"
-            className="h-20 w-auto shrink-0 object-contain"
+            alt="Ideal Roofing System — Your roof is our proof"
+            className="h-24 w-auto shrink-0 object-contain"
           />
-          <div className="flex-1 text-center pr-6">
-            <h1
-              className="text-2xl sm:text-[26px] font-bold tracking-wide text-[#0f172a] leading-tight"
-              style={{ fontFamily: 'Georgia, "Times New Roman", serif' }}
-            >
-              {COMPANY.name}
-            </h1>
-            <p className="text-xs sm:text-[13px] text-slate-800 mt-0.5">{COMPANY.address}</p>
-            <p className="text-[11px] sm:text-xs text-slate-800">{COMPANY.contactLine}</p>
-            <p className="text-[11px] sm:text-xs font-semibold text-slate-800">{COMPANY.tin}</p>
+          <div className="flex-1 text-center text-white">
+            <p className="text-xs sm:text-[13px] mt-0.5">{COMPANY.address}</p>
+            <p className="text-[11px] sm:text-xs">{COMPANY.contactLine}</p>
+            <p className="text-[11px] sm:text-xs font-semibold">{COMPANY.tin}</p>
           </div>
         </header>
 
@@ -111,7 +112,7 @@ export default function InvoicePrintView({ invoice, items, category }: Props) {
         {/* BILL TO & FOR two-column gold-banner section */}
         <section className="grid grid-cols-2 gap-4 mb-4 text-xs sm:text-[13px]">
           <div className="border border-slate-300">
-            <div className="bg-[#EAB308] text-slate-950 font-bold px-2.5 py-1 uppercase tracking-wide text-xs">
+            <div className="bg-[#004aad] text-white font-bold px-2.5 py-1 uppercase tracking-wide text-xs">
               BILL TO
             </div>
             <div className="p-2.5 space-y-0.5 min-h-[76px]">
@@ -122,7 +123,7 @@ export default function InvoicePrintView({ invoice, items, category }: Props) {
           </div>
 
           <div className="border border-slate-300">
-            <div className="bg-[#EAB308] text-slate-950 font-bold px-2.5 py-1 uppercase tracking-wide text-xs">
+            <div className="bg-[#004aad] text-white font-bold px-2.5 py-1 uppercase tracking-wide text-xs">
               FOR
             </div>
             <div className="p-2.5 space-y-0.5 min-h-[76px]">
@@ -155,7 +156,7 @@ export default function InvoicePrintView({ invoice, items, category }: Props) {
         <section className="mb-3">
           <table className="w-full border-collapse border border-slate-400 text-xs sm:text-[13px]">
             <thead>
-              <tr className="bg-[#D1D5DB] text-slate-950 font-bold">
+              <tr className="bg-[#004aad] text-white font-bold">
                 <th className="border border-slate-400 px-2.5 py-1.5 text-left">ITEM</th>
                 <th className="border border-slate-400 px-2 py-1.5 text-center w-20">Quantity</th>
                 <th className="border border-slate-400 px-2 py-1.5 text-center w-20">UNIT</th>
@@ -215,11 +216,11 @@ export default function InvoicePrintView({ invoice, items, category }: Props) {
               <tr>
                 <td
                   colSpan={4}
-                  className="border border-slate-500 bg-[#EAB308] text-slate-950 font-extrabold px-3 py-2 text-left tracking-wide uppercase"
+                  className="border border-[#004aad] bg-[#004aad] text-white font-extrabold px-3 py-2 text-left tracking-wide uppercase"
                 >
                   TOTAL COST
                 </td>
-                <td className="border border-slate-500 bg-[#EA580C] text-white font-extrabold px-3 py-2 text-right text-sm sm:text-base tabular-nums">
+                <td className="border border-[#004aad] bg-[#004aad] text-white font-extrabold px-3 py-2 text-right text-sm sm:text-base tabular-nums">
                   {formatNaira(invoice.total_cost)}
                 </td>
               </tr>
@@ -234,7 +235,7 @@ export default function InvoicePrintView({ invoice, items, category }: Props) {
 
         {/* MAKE ALL PAYMENTS TO: 3-column bank accounts bar */}
         <section className="border border-slate-400 mb-3">
-          <div className="bg-[#EAB308] text-slate-950 font-bold text-xs px-2.5 py-1 uppercase tracking-wide text-center">
+          <div className="bg-[#004aad] text-white font-bold text-xs px-2.5 py-1 uppercase tracking-wide text-center">
             MAKE ALL PAYMENTS TO:
           </div>
           <div className="grid grid-cols-3 divide-x divide-slate-300 text-center text-xs bg-slate-50">
@@ -252,7 +253,7 @@ export default function InvoicePrintView({ invoice, items, category }: Props) {
 
         {/* PAYMENT TERMS (with term #3 highlighted) */}
         <section className="border border-slate-400 mb-3">
-          <div className="bg-[#EAB308] text-slate-950 font-bold text-xs px-2.5 py-1 uppercase tracking-wide">
+          <div className="bg-[#004aad] text-white font-bold text-xs px-2.5 py-1 uppercase tracking-wide">
             PAYMENT TERMS
           </div>
           <div className="p-2.5 space-y-1 text-[11px] sm:text-xs leading-snug text-slate-900">
@@ -272,12 +273,27 @@ export default function InvoicePrintView({ invoice, items, category }: Props) {
         </section>
 
         {/* THANK YOU banner */}
-        <div className="bg-[#EAB308] text-slate-950 font-extrabold text-center text-xs sm:text-sm py-1.5 tracking-wider uppercase mb-2">
+        <div className="bg-[#004aad] text-white font-extrabold text-center text-xs sm:text-sm py-1.5 tracking-wider uppercase mb-2">
           {THANK_YOU_TEXT}
         </div>
 
-        {/* Contact + Prepared by */}
+        {/* Contact + Prepared by (+ QR verification) */}
         <div className="flex flex-wrap items-center justify-between text-[11px] sm:text-xs text-slate-800 border-b border-slate-300 pb-2 mb-2 gap-2">
+          {qrSvg && (
+            <div className="flex items-center gap-2 shrink-0">
+              <div
+                className="w-[78px] h-[78px] [&>svg]:w-full [&>svg]:h-full"
+                aria-label="QR code to verify this invoice"
+                dangerouslySetInnerHTML={{ __html: qrSvg }}
+              />
+              <div className="leading-tight">
+                <div className="font-bold text-slate-900">Scan to verify authenticity</div>
+                <div className="text-[9px] text-slate-600 max-w-[150px] break-all">
+                  idealroofingsystem.com/verify
+                </div>
+              </div>
+            </div>
+          )}
           <span>Questions? Call or email using the contact details above.</span>
           <span>
             <span className="font-semibold">Prepared by:</span>{' '}

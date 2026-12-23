@@ -42,8 +42,15 @@ export async function middleware(req: NextRequest) {
   const staffHost = isStaffHost(req)
   const isStaffPath = pathname === '/staff' || pathname.startsWith('/staff/') || pathname.startsWith('/api/staff')
 
+  const isVerifyPath = pathname === '/verify' || pathname.startsWith('/verify/')
+
   // ---- Private Staff Subdomain (staff.idealroofingsystem.com) ---------
   if (staffHost) {
+    // Public invoice verification lives on the main domain only.
+    if (isVerifyPath) {
+      const target = new URL('https://idealroofingsystem.com' + (pathname.endsWith('/') ? pathname : pathname + '/'))
+      return NextResponse.redirect(target, 302)
+    }
     // Allow robots.txt, Next.js internals, API routes, and explicit /staff/* paths through directly.
     if (
       pathname === '/robots.txt' ||
@@ -71,6 +78,14 @@ export async function middleware(req: NextRequest) {
 
   // ---- Private /staff routes accessed directly on apex/preview host ---
   if (isStaffPath) {
+    const res = NextResponse.next()
+    res.headers.set('X-Robots-Tag', 'noindex, nofollow')
+    res.headers.set('Cache-Control', 'private, no-store')
+    return res
+  }
+
+  // ---- Public invoice verification pages (never indexed or cached) ----
+  if (isVerifyPath) {
     const res = NextResponse.next()
     res.headers.set('X-Robots-Tag', 'noindex, nofollow')
     res.headers.set('Cache-Control', 'private, no-store')

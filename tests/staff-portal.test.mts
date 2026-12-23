@@ -224,3 +224,48 @@ test('duplicating keeps a negotiated per-item rate and exposes the current maste
   assert.equal(draft.lines[0].unitPrice, '4700')
   assert.equal(draft.lines[0].listUnitPrice, '4750')
 })
+
+import {
+  buildVerifyUrl,
+  formatVoidedDate,
+  generateVerifyToken,
+  getVerificationState,
+  isValidVerifyTokenFormat,
+} from '../src/lib/staff/verify.ts'
+
+test('generateVerifyToken returns unique 32-char lowercase hex tokens', () => {
+  const seen = new Set<string>()
+  for (let i = 0; i < 200; i++) {
+    const t = generateVerifyToken()
+    assert.match(t, /^[0-9a-f]{32}$/)
+    assert.equal(isValidVerifyTokenFormat(t), true)
+    seen.add(t)
+  }
+  assert.equal(seen.size, 200)
+})
+
+test('isValidVerifyTokenFormat rejects malformed or guessable codes', () => {
+  assert.equal(isValidVerifyTokenFormat('invalid-test-token'), false)
+  assert.equal(isValidVerifyTokenFormat('38001'), false)
+  assert.equal(isValidVerifyTokenFormat('ABCDEF0123456789ABCDEF0123456789'), false)
+  assert.equal(isValidVerifyTokenFormat('abcdef0123456789abcdef012345678'), false)
+  assert.equal(isValidVerifyTokenFormat(null), false)
+})
+
+test('getVerificationState maps active, voided, and unknown invoices', () => {
+  const token = 'abcdef0123456789abcdef0123456789'
+  assert.equal(getVerificationState(token, { status: 'active' }), 'authentic')
+  assert.equal(getVerificationState(token, { status: 'void' }), 'void')
+  assert.equal(getVerificationState(token, null), 'not_found')
+  assert.equal(getVerificationState('invalid-test-token', { status: 'active' }), 'not_found')
+  assert.equal(
+    buildVerifyUrl(token),
+    'https://idealroofingsystem.com/verify/abcdef0123456789abcdef0123456789/'
+  )
+})
+
+test('formatVoidedDate converts D1 UTC timestamps to Lagos dates', () => {
+  assert.equal(formatVoidedDate('2026-12-23 08:30:00'), '23/12/2026')
+  assert.equal(formatVoidedDate('2026-12-23 23:30:00'), '24/12/2026')
+  assert.equal(formatVoidedDate(null), '')
+})

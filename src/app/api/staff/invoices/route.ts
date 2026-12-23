@@ -7,6 +7,7 @@ import {
   type PriceItemRow,
 } from '@/lib/staff/db'
 import { computeInvoiceTotals, type DiscountType, type InvoiceLineInput } from '@/lib/staff/math'
+import { generateVerifyToken } from '@/lib/staff/verify'
 
 export const dynamic = 'force-dynamic'
 
@@ -200,6 +201,8 @@ export async function POST(req: NextRequest) {
     const invoiceNumber = await allocateNextInvoiceNumber(auth.db, categoryKey)
     const invoiceId = crypto.randomUUID()
     const preparedBy = (body.preparedBy || auth.user.displayName).trim() || auth.user.displayName
+    // Unguessable token for the QR-code authenticity verification page
+    const verifyToken = generateVerifyToken()
 
     const statements: D1PreparedStatement[] = [
       auth.db
@@ -210,8 +213,8 @@ export async function POST(req: NextRequest) {
              service_desc, gauge, further_specs, colour,
              prepared_by, created_by_user_id,
              subtotal, discount_type, discount_value, discount_amount, total_cost,
-             status
-           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active')`
+             status, verify_token
+           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?)`
         )
         .bind(
           invoiceId,
@@ -232,7 +235,8 @@ export async function POST(req: NextRequest) {
           computed.discountType,
           computed.discountValue,
           computed.discountAmount,
-          computed.totalCost
+          computed.totalCost,
+          verifyToken
         ),
     ]
 
@@ -274,6 +278,7 @@ export async function POST(req: NextRequest) {
           subtotal: computed.subtotal,
           discount_amount: computed.discountAmount,
           total_cost: computed.totalCost,
+          verify_token: verifyToken,
         },
       },
       201

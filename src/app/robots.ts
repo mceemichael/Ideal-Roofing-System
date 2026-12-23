@@ -28,7 +28,7 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
         userAgent: '*',
         allow: '/',
         // Block private staff portal, API routes, studio, and query-string variants.
-        disallow: ['/staff/', '/api/staff/', '/api/', '/studio/', '/*?s=', '/*?p=', '/*?page_id='],
+        disallow: ['/staff/', '/api/staff/', '/api/', '/studio/', '/verify/', '/*?s=', '/*?p=', '/*?page_id='],
       },
     ],
     sitemap: base + '/sitemap.xml',
