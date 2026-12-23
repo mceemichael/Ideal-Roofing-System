@@ -79,7 +79,7 @@ export default function InvoicePrintView({
           <div className="flex-1 text-center text-black pr-4">
             <h1
               className="text-2xl sm:text-[26px] font-bold tracking-wide text-black leading-tight"
-              style={{ fontFamily: 'Georgia, "Times New Roman", serif' }}
+              style={{ fontFamily: '"Times New Roman", Times, Georgia, serif' }}
             >
               {COMPANY.name}
             </h1>
@@ -92,7 +92,7 @@ export default function InvoicePrintView({
         {/* Proforma Title + Invoice # + Issue Date */}
         <div className="flex flex-wrap items-center justify-between mt-3 mb-3 gap-2">
           <div>
-            <span className="inline-block bg-[#efefef] text-[#b88900] text-xs sm:text-[13px] font-bold uppercase tracking-wider px-3 py-1">
+            <span className="inline-block bg-[#f2f2f2] text-[#bf8f00] text-xs sm:text-[13px] font-bold uppercase tracking-wider px-3 py-1">
               PROFORMA INVOICE #{invoice.invoice_number}
             </span>
             {invoice.status === 'void' && (
@@ -114,7 +114,7 @@ export default function InvoicePrintView({
         {/* BILL TO & FOR two-column gold-banner section */}
         <section className="grid grid-cols-2 gap-4 mb-4 text-xs sm:text-[13px]">
           <div>
-            <div className="bg-[#efefef] text-[#b88900] font-bold px-2.5 py-1 uppercase tracking-wide text-xs">
+            <div className="bg-[#f2f2f2] text-[#bf8f00] font-bold px-2.5 py-1 uppercase tracking-wide text-xs">
               BILL TO
             </div>
             <div className="px-2.5 py-2 space-y-0.5 min-h-[64px]">
@@ -125,7 +125,7 @@ export default function InvoicePrintView({
           </div>
 
           <div>
-            <div className="bg-[#efefef] text-[#b88900] font-bold px-2.5 py-1 uppercase tracking-wide text-xs">
+            <div className="bg-[#f2f2f2] text-[#bf8f00] font-bold px-2.5 py-1 uppercase tracking-wide text-xs">
               FOR
             </div>
             <div className="px-2.5 py-2 space-y-0.5 min-h-[64px]">

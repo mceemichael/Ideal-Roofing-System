@@ -13,6 +13,12 @@
   }
 }
 
+/* A4 proforma: all text in Times New Roman (user request) */
+.invoice-sheet,
+.invoice-sheet * {
+  font-family: "Times New Roman", Times, Georgia, serif !important;
+}
+
 @page {
   size: A4 portrait;
   margin: 10mm;
