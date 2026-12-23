@@ -99,7 +99,7 @@ test('Session token generation, SHA-256 hashing, and constant-time string compar
   assert.equal(timingSafeEqualString('short', 'longer-string'), false)
 })
 
-import { buildInvoiceDuplicateDraft } from '../src/lib/staff/duplicate.ts'
+import { buildInvoiceDuplicateDraft, isNegotiatedRate } from '../src/lib/staff/duplicate.ts'
 
 test('buildInvoiceDuplicateDraft copies details, refreshes locked prices, and falls back for inactive items', () => {
   const invoice = {
@@ -145,14 +145,15 @@ test('buildInvoiceDuplicateDraft copies details, refreshes locked prices, and fa
   assert.equal('preparedBy' in draft, false)
 
   assert.equal(draft.lines.length, 4)
-  // Active price item: current locked price (5500), not the stale 5000
+  // Active price item: keeps the original agreed rate (5000); current list (5500) shown alongside
   assert.deepEqual(draft.lines[0], {
     isCustom: false,
     priceItemId: 'p-bond',
     itemName: 'Bond 0.55mm',
     quantity: '120',
     unit: 'sqm',
-    unitPrice: '5500',
+    unitPrice: '5000',
+    listUnitPrice: '5500',
     convertedFromInactivePriceItem: false,
   })
   // Deactivated and removed price items fall back to custom lines with original values
@@ -171,6 +172,8 @@ test('buildInvoiceDuplicateDraft copies details, refreshes locked prices, and fa
   assert.equal(draft.lines[3].convertedFromInactivePriceItem, false)
   assert.equal(draft.lines[3].itemName, 'Installation')
   assert.equal(draft.lines[3].unitPrice, '230000')
+  assert.equal(draft.lines[3].listUnitPrice, null)
+  assert.equal(draft.lines[1].listUnitPrice, null)
 
   const noDiscount = buildInvoiceDuplicateDraft(
     { ...invoice, discount_type: 'none', discount_value: 0 },
@@ -180,4 +183,44 @@ test('buildInvoiceDuplicateDraft copies details, refreshes locked prices, and fa
   assert.equal(noDiscount.discountType, 'none')
   assert.equal(noDiscount.discountValue, '0')
   assert.equal(noDiscount.lines.length, 0)
+})
+
+test('isNegotiatedRate flags price-list lines billed away from the recorded list price', () => {
+  assert.equal(isNegotiatedRate({ is_custom: 0, unit_price: 4700, list_unit_price: 4750 }), true)
+  assert.equal(isNegotiatedRate({ is_custom: 0, unit_price: 4750, list_unit_price: 4750 }), false)
+  // Custom lines and pre-migration rows (no recorded list price) are never flagged
+  assert.equal(isNegotiatedRate({ is_custom: 1, unit_price: 4700, list_unit_price: 4750 }), false)
+  assert.equal(isNegotiatedRate({ is_custom: 0, unit_price: 4700, list_unit_price: null }), false)
+  assert.equal(isNegotiatedRate({ is_custom: 0, unit_price: 4700 }), false)
+})
+
+test('duplicating keeps a negotiated per-item rate and exposes the current master list price', () => {
+  const invoice = {
+    invoice_number: 38002,
+    category_key: 'stone-coated',
+    customer_name: 'Mrs Bello',
+    customer_location: '',
+    customer_state: 'Lagos State',
+    customer_phone: '',
+    service_desc: '',
+    gauge: '',
+    further_specs: '',
+    colour: '',
+    discount_type: 'none',
+    discount_value: 0,
+  }
+  const prices = [
+    { id: 'p-gutter', category_key: 'stone-coated', name: 'Rain Gutter', unit: 'm', unit_price: 4750, active: 1 },
+  ]
+  const draft = buildInvoiceDuplicateDraft(
+    invoice,
+    [
+      { price_item_id: 'p-gutter', item_name: 'Rain Gutter', quantity: 30, unit: 'm', unit_price: 4700, is_custom: 0, list_unit_price: 4750 },
+    ],
+    prices
+  )
+  assert.equal(draft.lines[0].isCustom, false)
+  assert.equal(draft.lines[0].priceItemId, 'p-gutter')
+  assert.equal(draft.lines[0].unitPrice, '4700')
+  assert.equal(draft.lines[0].listUnitPrice, '4750')
 })

@@ -10,9 +10,9 @@ import type {
   PriceItemRow,
   SafeStaffUser,
 } from '@/lib/staff/db'
-import { buildInvoiceDuplicateDraft, type InvoiceDuplicateDraft } from '@/lib/staff/duplicate'
+import { buildInvoiceDuplicateDraft, isNegotiatedRate, type InvoiceDuplicateDraft } from '@/lib/staff/duplicate'
 
-type InvoiceWithCat = InvoiceRow & { category_label?: string }
+type InvoiceWithCat = InvoiceRow & { category_label?: string; has_negotiated_rates?: number }
 
 interface Props {
   user: SafeStaffUser
@@ -38,6 +38,8 @@ export default function InvoiceHistoryTab({
   const [voidingId, setVoidingId] = useState<string | null>(null)
   const [voidReason, setVoidReason] = useState('')
   const [duplicatingId, setDuplicatingId] = useState<string | null>(null)
+  const [detail, setDetail] = useState<{ invoice: InvoiceWithCat; items: InvoiceItemRow[] } | null>(null)
+  const [detailLoadingId, setDetailLoadingId] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -112,6 +114,28 @@ export default function InvoiceHistoryTab({
       setError('Network error loading invoice to duplicate')
     } finally {
       setDuplicatingId(null)
+    }
+  }
+
+  async function handleDetails(inv: InvoiceWithCat) {
+    setDetailLoadingId(inv.id)
+    setError(null)
+    try {
+      const res = await fetch('/api/staff/invoices/' + inv.id + '/', { cache: 'no-store' })
+      const json = (await res.json()) as {
+        invoice?: InvoiceRow
+        items?: InvoiceItemRow[]
+        error?: string
+      }
+      if (!res.ok || !json.invoice) {
+        setError(json.error || 'Could not load invoice details')
+        return
+      }
+      setDetail({ invoice: { ...inv, ...json.invoice }, items: json.items || [] })
+    } catch {
+      setError('Network error loading invoice details')
+    } finally {
+      setDetailLoadingId(null)
     }
   }
 
@@ -204,6 +228,14 @@ export default function InvoiceHistoryTab({
                 <tr key={inv.id} className="hover:bg-slate-50">
                   <td className="p-3 font-bold tabular-nums text-slate-900">
                     #{inv.invoice_number}
+                    {inv.has_negotiated_rates === 1 && (
+                      <div
+                        title="One or more items were billed at a negotiated rate different from the price list"
+                        className="mt-1 inline-block rounded-full bg-amber-100 text-amber-800 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide"
+                      >
+                        Negotiated rates
+                      </div>
+                    )}
                   </td>
                   <td className="p-3 text-slate-700">{formatDisplayDate(inv.issue_date)}</td>
                   <td className="p-3 text-slate-700">{inv.category_label || inv.category_key}</td>
@@ -242,6 +274,14 @@ export default function InvoiceHistoryTab({
                     </Link>
                     <button
                       type="button"
+                      disabled={detailLoadingId === inv.id}
+                      onClick={() => handleDetails(inv)}
+                      className="rounded-md border border-slate-300 text-slate-700 hover:bg-slate-50 text-xs font-semibold px-2.5 py-1.5 disabled:opacity-50"
+                    >
+                      {detailLoadingId === inv.id ? 'Loading…' : 'Details'}
+                    </button>
+                    <button
+                      type="button"
                       disabled={duplicatingId === inv.id}
                       onClick={() => handleDuplicate(inv.id)}
                       title={'Start a new invoice pre-filled from #' + inv.invoice_number}
@@ -269,6 +309,127 @@ export default function InvoiceHistoryTab({
         </table>
       </div>
 
+      {/* Internal Invoice Details Modal (not shown to customers) */}
+      {detail && (
+        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
+          <div className="bg-white rounded-xl max-w-3xl w-full p-5 shadow-xl space-y-4 max-h-[90vh] overflow-y-auto">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h3 className="text-base font-bold text-slate-900">
+                  Invoice #{detail.invoice.invoice_number}{' '}
+                  <span className="text-sm font-medium text-slate-500">
+                    ({detail.invoice.category_label || detail.invoice.category_key})
+                  </span>
+                </h3>
+                <div className="text-xs text-slate-600">
+                  {detail.invoice.customer_name} · {formatDisplayDate(detail.invoice.issue_date)} ·
+                  Prepared by {detail.invoice.prepared_by} ·{' '}
+                  {detail.invoice.status === 'void' ? 'Voided' : 'Active'}
+                </div>
+              </div>
+              <span className="rounded-full bg-slate-100 text-slate-600 px-2.5 py-0.5 text-[11px] font-semibold">
+                Internal view — list prices are not shown on the customer PDF
+              </span>
+            </div>
+
+            {detail.items.some((it) => isNegotiatedRate(it)) && (
+              <div className="rounded-lg bg-amber-50 border border-amber-300 px-3 py-2 text-xs text-amber-900">
+                This invoice has negotiated (haggled) item rates, highlighted below.
+              </div>
+            )}
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm border-collapse min-w-[600px]">
+                <thead>
+                  <tr className="bg-slate-100 text-slate-700 text-xs uppercase">
+                    <th className="text-left p-2 border-b">Item</th>
+                    <th className="text-center p-2 border-b">Qty</th>
+                    <th className="text-center p-2 border-b">Unit</th>
+                    <th className="text-right p-2 border-b">List Price</th>
+                    <th className="text-right p-2 border-b">Billed Rate</th>
+                    <th className="text-right p-2 border-b">Difference</th>
+                    <th className="text-right p-2 border-b">Amount</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {detail.items.map((it) => {
+                    const negotiated = isNegotiatedRate(it)
+                    const listPrice =
+                      it.is_custom !== 1 && it.list_unit_price !== null && it.list_unit_price !== undefined
+                        ? Number(it.list_unit_price)
+                        : null
+                    const diff = listPrice !== null ? Number(it.unit_price) - listPrice : 0
+                    return (
+                      <tr key={it.id} className={negotiated ? 'bg-amber-50' : ''}>
+                        <td className="p-2">
+                          {it.item_name}
+                          {it.is_custom === 1 && (
+                            <span className="ml-1 text-[10px] uppercase text-slate-400">custom</span>
+                          )}
+                        </td>
+                        <td className="p-2 text-center tabular-nums">{it.quantity}</td>
+                        <td className="p-2 text-center">{it.unit}</td>
+                        <td className="p-2 text-right tabular-nums text-slate-600">
+                          {listPrice !== null ? formatNaira(listPrice) : '—'}
+                        </td>
+                        <td
+                          className={
+                            'p-2 text-right tabular-nums ' +
+                            (negotiated ? 'font-bold text-amber-800' : '')
+                          }
+                        >
+                          {formatNaira(it.unit_price)}
+                        </td>
+                        <td
+                          className={
+                            'p-2 text-right tabular-nums ' +
+                            (negotiated ? 'font-semibold text-amber-800' : 'text-slate-400')
+                          }
+                        >
+                          {negotiated
+                            ? (diff < 0 ? '-' : '+') + formatNaira(Math.abs(diff)) + '/unit'
+                            : '—'}
+                        </td>
+                        <td className="p-2 text-right tabular-nums font-semibold">
+                          {formatNaira(it.amount)}
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="text-sm text-right space-y-0.5">
+              <div className="text-slate-600">Subtotal: {formatNaira(detail.invoice.subtotal)}</div>
+              {detail.invoice.discount_amount > 0 && (
+                <div className="text-red-600">
+                  Discount: -{formatNaira(detail.invoice.discount_amount)}
+                </div>
+              )}
+              <div className="font-extrabold text-[#004aad]">
+                Total: {formatNaira(detail.invoice.total_cost)}
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2">
+              <Link
+                href={'/staff/invoices/' + detail.invoice.id + '/print/'}
+                className="rounded-lg bg-[#004aad] hover:bg-[#003b8a] text-white font-semibold px-4 py-2 text-sm"
+              >
+                Open PDF / Print
+              </Link>
+              <button
+                type="button"
+                onClick={() => setDetail(null)}
+                className="rounded-lg border border-slate-300 px-4 py-2 text-sm"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       {/* Void Confirmation Modal */}
       {voidingId && (
         <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">

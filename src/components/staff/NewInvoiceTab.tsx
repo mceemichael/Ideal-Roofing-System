@@ -15,6 +15,8 @@ interface LineDraft {
   quantity: string
   unit: string
   unitPrice: string
+  /** Current master list price for price-list lines (used to flag negotiated rates). */
+  listUnitPrice: string | null
 }
 
 interface Props {
@@ -37,6 +39,7 @@ function makeStandardLine(firstItem?: PriceItemRow): LineDraft {
     quantity: '1',
     unit: firstItem?.unit ?? 'pcs',
     unitPrice: String(firstItem?.unit_price ?? 0),
+    listUnitPrice: firstItem ? String(firstItem.unit_price) : null,
   }
 }
 
@@ -49,6 +52,7 @@ function makeCustomLine(presetName = '', presetUnit = 'lot'): LineDraft {
     quantity: '1',
     unit: presetUnit,
     unitPrice: '0',
+    listUnitPrice: null,
   }
 }
 
@@ -88,6 +92,7 @@ export default function NewInvoiceTab({
           quantity: l.quantity,
           unit: l.unit,
           unitPrice: l.unitPrice,
+          listUnitPrice: l.isCustom ? null : l.listUnitPrice,
         }))
       : []
   )
@@ -144,6 +149,14 @@ export default function NewInvoiceTab({
     return { subtotal, discountAmount, totalCost }
   }, [lines, discountType, discountValue])
 
+  /** Current master list price for a price-list line, or null if not applicable. */
+  function listPriceFor(line: LineDraft): number | null {
+    if (line.isCustom) return null
+    const current = categoryPrices.find((p) => p.id === line.priceItemId)
+    if (current) return Number(current.unit_price)
+    return line.listUnitPrice !== null && line.listUnitPrice !== '' ? Number(line.listUnitPrice) : null
+  }
+
   function updateLine(localId: string, patch: Partial<LineDraft>) {
     setLines((prev) => prev.map((l) => (l.localId === localId ? { ...l, ...patch } : l)))
   }
@@ -156,6 +169,7 @@ export default function NewInvoiceTab({
       itemName: found.name,
       unit: found.unit,
       unitPrice: String(found.unit_price),
+      listUnitPrice: String(found.unit_price),
       isCustom: false,
     })
   }
@@ -228,7 +242,8 @@ export default function NewInvoiceTab({
               issue a new invoice number.
             </div>
             <div className="text-xs mt-0.5">
-              The issue date is set to today and price list items use the current selling prices.
+              The issue date is set to today. Price list items keep the rates agreed on the original
+              invoice, and any difference from the current list price is shown under the rate.
               The original invoice is not changed.
               {convertedCount > 0 && (
                 <>
@@ -462,6 +477,15 @@ export default function NewInvoiceTab({
             <tbody className="divide-y divide-slate-100">
               {lines.map((line) => {
                 const lineAmt = Math.round((Number(line.quantity) || 0) * (Number(line.unitPrice) || 0))
+                const listPrice = listPriceFor(line)
+                const enteredPrice =
+                  line.unitPrice.trim() === '' ? null : Math.round(Number(line.unitPrice))
+                const negotiated =
+                  listPrice !== null &&
+                  enteredPrice !== null &&
+                  Number.isFinite(enteredPrice) &&
+                  enteredPrice !== listPrice
+                const diff = negotiated && enteredPrice !== null && listPrice !== null ? enteredPrice - listPrice : 0
                 return (
                   <tr key={line.localId}>
                     <td className="p-2">
@@ -519,16 +543,40 @@ export default function NewInvoiceTab({
                         min="0"
                         step="1"
                         required
-                        readOnly={!line.isCustom}
                         value={line.unitPrice}
                         onChange={(e) => updateLine(line.localId, { unitPrice: e.target.value })}
+                        title={
+                          line.isCustom
+                            ? undefined
+                            : 'Edit to use a negotiated rate for this item on this invoice only'
+                        }
                         className={
-                          'w-full rounded border px-2 py-1.5 text-right text-sm tabular-nums ' +
-                          (line.isCustom
-                            ? 'border-slate-300 bg-white'
-                            : 'border-slate-200 bg-slate-50 text-slate-600')
+                          'w-full rounded border px-2 py-1.5 text-right text-sm tabular-nums bg-white ' +
+                          (!line.isCustom && negotiated
+                            ? 'border-amber-400 ring-1 ring-amber-200'
+                            : 'border-slate-300')
                         }
                       />
+                      {!line.isCustom && negotiated && listPrice !== null && (
+                        <div className="mt-1 flex flex-wrap items-center justify-end gap-1 text-[11px] text-amber-800">
+                          <span className="rounded bg-amber-50 border border-amber-200 px-1.5 py-0.5 tabular-nums">
+                            List: {formatNaira(listPrice)} ({diff < 0 ? '-' : '+'}
+                            {formatNaira(Math.abs(diff))}/unit)
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateLine(line.localId, {
+                                unitPrice: String(listPrice),
+                                listUnitPrice: String(listPrice),
+                              })
+                            }
+                            className="underline hover:text-amber-950"
+                          >
+                            Reset
+                          </button>
+                        </div>
+                      )}
                     </td>
                     <td className="p-2 text-right font-semibold tabular-nums text-slate-900">
                       {formatNaira(lineAmt)}

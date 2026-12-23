@@ -80,6 +80,8 @@ export interface InvoiceItemRow {
   unit_price: number
   amount: number
   is_custom: number
+  /** Master list price when the invoice was issued (null for custom lines / pre-migration rows). */
+  list_unit_price?: number | null
 }
 
 export interface DepositRow {

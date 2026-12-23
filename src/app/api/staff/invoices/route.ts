@@ -57,7 +57,14 @@ export async function GET(req: NextRequest) {
   const where = conditions.length ? 'WHERE ' + conditions.join(' AND ') : ''
   const { results } = await auth.db
     .prepare(
-      `SELECT i.*, c.label AS category_label
+      `SELECT i.*, c.label AS category_label,
+              EXISTS (
+                SELECT 1 FROM invoice_items ii
+                WHERE ii.invoice_id = i.id
+                  AND ii.is_custom = 0
+                  AND ii.list_unit_price IS NOT NULL
+                  AND ii.unit_price != ii.list_unit_price
+              ) AS has_negotiated_rates
        FROM invoices i
        JOIN categories c ON c.key = i.category_key
        ${where}
@@ -129,10 +136,26 @@ export async function POST(req: NextRequest) {
     const priceById = new Map(priceRows.map((p) => [p.id, p]))
 
     const resolvedLines: InvoiceLineInput[] = []
+    // Official master list price per resolved line (null for custom lines)
+    const listPrices: Array<number | null> = []
     for (let i = 0; i < rawLines.length; i++) {
       const line = rawLines[i]
       const isCustom = Boolean(line.isCustom) || !line.priceItemId
       const qty = Number(line.quantity)
+      const hasSubmittedPrice =
+        line.unitPrice !== undefined &&
+        line.unitPrice !== null &&
+        String(line.unitPrice).trim() !== ''
+      const submittedPrice = hasSubmittedPrice ? Math.round(Number(line.unitPrice)) : null
+      if (
+        hasSubmittedPrice &&
+        (!Number.isFinite(submittedPrice as number) || (submittedPrice as number) < 0)
+      ) {
+        return staffJson(
+          { error: 'Line #' + (i + 1) + ': unit price must be zero or greater' },
+          400
+        )
+      }
 
       if (!isCustom && line.priceItemId) {
         const dbItem = priceById.get(line.priceItemId)
@@ -142,15 +165,20 @@ export async function POST(req: NextRequest) {
             400
           )
         }
+        // Record the official list price; the billed rate may be a negotiated
+        // (haggled) rate for this invoice only. price_items is never modified.
+        const listPrice = Math.round(Number(dbItem.unit_price))
+        listPrices.push(listPrice)
         resolvedLines.push({
           priceItemId: dbItem.id,
           itemName: dbItem.name,
           unit: dbItem.unit,
-          unitPrice: dbItem.unit_price,
+          unitPrice: submittedPrice === null ? listPrice : submittedPrice,
           quantity: qty,
           isCustom: false,
         })
       } else {
+        listPrices.push(null)
         resolvedLines.push({
           priceItemId: null,
           itemName: (line.itemName || '').trim(),
@@ -214,8 +242,8 @@ export async function POST(req: NextRequest) {
           .prepare(
             `INSERT INTO invoice_items (
                id, invoice_id, sort_order, price_item_id, item_name,
-               quantity, unit, unit_price, amount, is_custom
-             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+               quantity, unit, unit_price, amount, is_custom, list_unit_price
+             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
           )
           .bind(
             crypto.randomUUID(),
@@ -227,7 +255,8 @@ export async function POST(req: NextRequest) {
             item.unit,
             item.unitPrice,
             item.amount,
-            item.isCustom ? 1 : 0
+            item.isCustom ? 1 : 0,
+            item.isCustom ? null : (listPrices[idx] ?? null)
           )
       )
     })

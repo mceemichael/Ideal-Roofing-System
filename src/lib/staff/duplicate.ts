@@ -23,6 +23,7 @@ export interface DuplicateSourceItem {
   unit: string
   unit_price: number
   is_custom: number
+  list_unit_price?: number | null
 }
 
 export interface DuplicatePriceItem {
@@ -40,7 +41,10 @@ export interface DuplicateLineDraft {
   itemName: string
   quantity: string
   unit: string
+  /** Rate to pre-fill (the rate agreed on the original invoice). */
   unitPrice: string
+  /** Current master list price for price-list lines (null for custom lines). */
+  listUnitPrice: string | null
   /** True when the original line pointed at a price item that is no longer active. */
   convertedFromInactivePriceItem: boolean
 }
@@ -71,11 +75,30 @@ function toNumberString(value: number): string {
 }
 
 /**
+ * True when a price-list line was billed at a rate different from the master
+ * list price recorded when the invoice was issued.
+ */
+export function isNegotiatedRate(item: {
+  is_custom: number
+  unit_price: number
+  list_unit_price?: number | null
+}): boolean {
+  return (
+    item.is_custom !== 1 &&
+    item.list_unit_price !== null &&
+    item.list_unit_price !== undefined &&
+    Number(item.unit_price) !== Number(item.list_unit_price)
+  )
+}
+
+/**
  * Builds the pre-filled "New Invoice" draft for duplicating an existing invoice.
  *
  * - Non-custom lines whose price item is still active (in the same category) are
- *   re-linked to that price item using the CURRENT locked selling price, so stale
- *   prices are never carried over. Quantity is kept from the original.
+ *   re-linked to that price item and pre-filled with the ORIGINAL agreed
+ *   unit_price, so previously negotiated (haggled) rates carry over. The CURRENT
+ *   master list price is carried alongside as listUnitPrice so the form can show
+ *   any difference. Quantity is kept from the original.
  * - Non-custom lines whose price item was deactivated/removed become custom lines
  *   carrying the original name, unit, quantity and unit price.
  * - Custom lines are copied as custom lines with their original values.
@@ -106,7 +129,8 @@ export function buildInvoiceDuplicateDraft(
           itemName: current.name,
           quantity: toNumberString(item.quantity),
           unit: current.unit,
-          unitPrice: toNumberString(current.unit_price),
+          unitPrice: toNumberString(item.unit_price),
+          listUnitPrice: toNumberString(current.unit_price),
           convertedFromInactivePriceItem: false,
         }
       }
@@ -118,6 +142,7 @@ export function buildInvoiceDuplicateDraft(
       quantity: toNumberString(item.quantity),
       unit: item.unit || 'lot',
       unitPrice: toNumberString(item.unit_price),
+      listUnitPrice: null,
       convertedFromInactivePriceItem: !wasCustom,
     }
   })
