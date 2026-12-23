@@ -278,7 +278,7 @@ export default function InvoicePrintView({
         </section>
 
         {/* THANK YOU banner */}
-        <div className="bg-[#ffc000] text-black font-extrabold text-center text-xs sm:text-sm py-1.5 tracking-wider uppercase mb-2">
+        <div className="bg-white text-[#2c2c2c] font-extrabold text-center text-xs sm:text-sm py-1.5 tracking-wider uppercase mb-2">
           {THANK_YOU_TEXT}
         </div>
 
