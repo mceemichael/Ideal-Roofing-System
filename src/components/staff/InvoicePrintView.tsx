@@ -161,7 +161,7 @@ export default function InvoicePrintView({
           </div>
           <table className="invoice-items-table w-full border-collapse border border-[#d1d5db] text-xs sm:text-[13px]">
             <thead>
-              <tr className="bg-[#808080] text-white font-bold">
+              <tr className="bg-[#828288] text-white font-bold">
                 <th className="border border-[#6b7280] px-2.5 py-1.5 text-left">ITEM</th>
                 <th className="border border-[#6b7280] px-2 py-1.5 text-center w-20">Quantity</th>
                 <th className="border border-[#6b7280] px-2 py-1.5 text-center w-20">UNIT</th>
@@ -221,7 +221,7 @@ export default function InvoicePrintView({
               <tr>
                 <td
                   colSpan={4}
-                  className="border border-[#b89300] bg-[#b89300] text-black font-extrabold px-3 py-2 text-right tracking-wide uppercase"
+                  className="border border-[#bf8f00] bg-[#bf8f00] text-black font-extrabold px-3 py-2 text-right tracking-wide uppercase"
                 >
                   TOTAL COST
                 </td>
@@ -240,7 +240,7 @@ export default function InvoicePrintView({
 
         {/* MAKE ALL PAYMENTS TO: 3-column bank accounts bar */}
         <section className="mb-3">
-          <div className="bg-[#ffc000] text-[#8b1a1a] font-bold text-xs px-2.5 py-1 uppercase tracking-wide text-center">
+          <div className="bg-[#ffc000] text-black font-bold text-xs px-2.5 py-1 uppercase tracking-wide text-center">
             MAKE ALL PAYMENTS TO:
           </div>
           <div className="grid grid-cols-3 text-center text-xs bg-white">
@@ -258,7 +258,7 @@ export default function InvoicePrintView({
 
         {/* PAYMENT TERMS (with term #3 highlighted) */}
         <section className="mb-3">
-          <div className="text-black font-extrabold text-sm sm:text-base uppercase tracking-wide px-0.5 mb-1">
+          <div className="bg-[#ffc000] text-black font-extrabold text-sm sm:text-base uppercase tracking-wide px-2.5 py-1 mb-1">
             PAYMENT TERMS
           </div>
           <div className="px-0.5 space-y-0.5 text-[11px] sm:text-xs leading-snug text-slate-900">
