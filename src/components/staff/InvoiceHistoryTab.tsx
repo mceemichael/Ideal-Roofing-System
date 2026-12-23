@@ -452,6 +452,14 @@ export default function InvoiceHistoryTab({
             )}
 
             <div className="flex justify-end gap-2">
+              {detail.invoice.status !== 'void' && (
+                <Link
+                  href={'/staff/sales/?fromPi=' + encodeURIComponent(String(detail.invoice.invoice_number))}
+                  className="rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-4 py-2 text-sm"
+                >
+                  Record Sale
+                </Link>
+              )}
               <Link
                 href={'/staff/invoices/' + detail.invoice.id + '/print/'}
                 className="rounded-lg bg-[#004aad] hover:bg-[#003b8a] text-white font-semibold px-4 py-2 text-sm"

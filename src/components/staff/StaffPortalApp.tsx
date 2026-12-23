@@ -59,6 +59,14 @@ export default function StaffPortalApp({ initialUser }: Props) {
     loadReferenceData()
   }, [loadReferenceData])
 
+  // Allow other portal pages (e.g. Sales) to link back to a specific tab: /staff/?tab=history
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const wanted = new URLSearchParams(window.location.search).get('tab')
+    const allowed: TabKey[] = ['new', 'history', 'deposits', 'prices', ...(initialUser.role === 'admin' ? ['users' as const] : [])]
+    if (wanted && (allowed as string[]).includes(wanted)) setActiveTab(wanted as TabKey)
+  }, [initialUser.role])
+
   async function handleLogout() {
     await fetch('/api/staff/auth/logout/', { method: 'POST' })
     router.replace('/staff/login/')
@@ -172,6 +180,12 @@ export default function StaffPortalApp({ initialUser }: Props) {
                 {tab.label}
               </button>
             ))}
+            <a
+              href="/staff/sales/"
+              className="px-4 py-3 text-sm font-semibold whitespace-nowrap border-b-2 border-transparent text-slate-600 hover:text-slate-900"
+            >
+              Sales
+            </a>
           </div>
         </nav>
       </header>
