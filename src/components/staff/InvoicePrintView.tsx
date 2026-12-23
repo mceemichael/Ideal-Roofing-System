@@ -156,6 +156,9 @@ export default function InvoicePrintView({
 
         {/* Line Items Table */}
         <section className="mb-3">
+          <div className="bg-[#DADADA] text-black font-bold text-xs sm:text-[13px] tracking-wide px-2.5 py-1 mb-1">
+            Items Description
+          </div>
           <table className="invoice-items-table w-full border-collapse border border-[#d1d5db] text-xs sm:text-[13px]">
             <thead>
               <tr className="bg-[#808080] text-white font-bold">
