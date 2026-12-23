@@ -10,9 +10,7 @@
   "kv_namespaces": [{ "binding": "NEXT_INC_CACHE_KV", "id": "e7fc6183e3954b7fa90384637c1ab306" }],
   "d1_databases": [
     { "binding": "NEXT_TAG_CACHE_D1", "database_name": "ideal-roofing-next-tag-cache", "database_id": "350d4cf2-a7d6-4db7-b9d5-ada8dac5be11" },
-    // Provision with: npx wrangler d1 create ideal-roofing-staff-invoices
-    // Then replace database_id below and run: npx wrangler d1 migrations apply STAFF_INVOICES_DB --remote
-    { "binding": "STAFF_INVOICES_DB", "database_name": "ideal-roofing-staff-invoices", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }
+    { "binding": "STAFF_INVOICES_DB", "database_name": "ideal-roofing-staff-invoices", "database_id": "c793745e-c4af-42f1-b842-7d765bbb2a0e", "migrations_dir": "migrations" }
   ],
   "workers_dev": true,
   "vars": {
