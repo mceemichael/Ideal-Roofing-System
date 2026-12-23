@@ -184,6 +184,7 @@ export default function StockApp({ initialUser }: { initialUser: SafeStaffUser }
               { href: '/staff/?tab=deposits', label: 'Deposits' },
               { href: '/staff/?tab=prices', label: 'Price List' },
               { href: '/staff/sales/', label: 'Sales' },
+              { href: '/staff/stock-in/', label: 'Stock-In' },
               { href: '/staff/receipts/', label: 'Receipts' },
               { href: '/staff/?tab=users', label: 'Users' },
             ].map((l) => (

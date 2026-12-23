@@ -383,6 +383,7 @@ export default function ReceiptsApp({ initialUser }: { initialUser: SafeStaffUse
               ...(isAdmin ? [{ href: '/staff/?tab=users', label: 'Users' }] : []),
               { href: '/staff/sales/', label: 'Sales' },
               ...(isAdmin ? [{ href: '/staff/stock/', label: 'Stock' }] : []),
+              { href: '/staff/stock-in/', label: 'Stock-In' },
             ].map((l) => (
               <Link
                 key={l.href}

@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server'
 import { requireStaffAuth, staffJson } from '@/lib/staff/auth'
 import { todayIsoDate } from '@/lib/staff/constants'
 import { generateVerifyToken } from '@/lib/staff/verify'
+import { syncDepositForReceipt } from '@/lib/staff/receipt-deposits'
 import {
   RECEIPT_PAYMENT_METHODS,
   ReceiptInputError,
@@ -175,8 +176,16 @@ export async function POST(req: NextRequest) {
       )
       .run()
 
+    // Mirror the payment as a deposit on the linked PI (part payment or full payment).
+    let depositSync: string = 'skipped'
+    try {
+      depositSync = await syncDepositForReceipt(auth.db, id, auth.user.id)
+    } catch {
+      depositSync = 'failed'
+    }
+
     const created = await auth.db.prepare('SELECT * FROM receipts WHERE id = ?').bind(id).first<ReceiptRow>()
-    return staffJson({ receipt: created ? receiptOut(created) : null }, 201)
+    return staffJson({ receipt: created ? receiptOut(created) : null, depositSync }, 201)
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Failed to create receipt'
     return staffJson({ error: message }, 500)

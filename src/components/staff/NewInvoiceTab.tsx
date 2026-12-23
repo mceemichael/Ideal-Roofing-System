@@ -161,6 +161,18 @@ export default function NewInvoiceTab({
     setLines((prev) => prev.map((l) => (l.localId === localId ? { ...l, ...patch } : l)))
   }
 
+  /**
+   * Remove a line item. Removing the last remaining line resets it to a fresh
+   * blank line so the form is never left without a row.
+   */
+  function removeLine(localId: string) {
+    setLines((prev) => {
+      const next = prev.filter((l) => l.localId !== localId)
+      if (next.length > 0) return next
+      return [categoryPrices[0] ? makeStandardLine(categoryPrices[0]) : makeCustomLine()]
+    })
+  }
+
   function handleSelectPriceItem(localId: string, priceItemId: string) {
     const found = categoryPrices.find((p) => p.id === priceItemId)
     if (!found) return
@@ -462,7 +474,121 @@ export default function NewInvoiceTab({
           </div>
         </div>
 
-        <div className="overflow-x-auto">
+        {/* Mobile view (<640px): one card per line with a clearly visible Remove button */}
+        <div className="sm:hidden space-y-3" data-testid="pi-lines-mobile">
+          {lines.map((line, idx) => {
+            const lineAmt = Math.round((Number(line.quantity) || 0) * (Number(line.unitPrice) || 0))
+            const listPrice = listPriceFor(line)
+            const enteredPrice = line.unitPrice.trim() === '' ? null : Math.round(Number(line.unitPrice))
+            const negotiated =
+              listPrice !== null && enteredPrice !== null && Number.isFinite(enteredPrice) && enteredPrice !== listPrice
+            return (
+              <div key={line.localId} className="rounded-lg border border-slate-200 bg-slate-50/60 p-3 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold uppercase tracking-wide text-slate-600">Item {idx + 1}</span>
+                  <button
+                    type="button"
+                    onClick={() => removeLine(line.localId)}
+                    aria-label={'Remove item ' + (idx + 1)}
+                    className="inline-flex items-center gap-1 rounded-md border border-red-300 bg-white px-3 py-2 text-xs font-semibold text-red-600 active:bg-red-50"
+                  >
+                    ✕ Remove
+                  </button>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-medium text-slate-600 mb-1">Item</label>
+                  {!line.isCustom && categoryPrices.length > 0 ? (
+                    <select
+                      value={line.priceItemId}
+                      onChange={(e) => handleSelectPriceItem(line.localId, e.target.value)}
+                      className="w-full rounded border border-slate-300 px-2 py-2 text-sm bg-white"
+                    >
+                      {categoryPrices.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {categoryKey === 'stone-coated' ? `${p.name} (${p.unit})` : `${p.name} — ${formatNaira(p.unit_price)}/${p.unit}`}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input
+                      type="text"
+                      required
+                      placeholder="Custom item name (e.g. Installation)"
+                      value={line.itemName}
+                      onChange={(e) => updateLine(line.localId, { itemName: e.target.value })}
+                      className="w-full rounded border border-amber-300 bg-amber-50/40 px-2 py-2 text-sm"
+                    />
+                  )}
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  <div>
+                    <label className="block text-[11px] font-medium text-slate-600 mb-1">Qty</label>
+                    <input
+                      type="number"
+                      step="any"
+                      min="0.01"
+                      required
+                      value={line.quantity}
+                      onChange={(e) => updateLine(line.localId, { quantity: e.target.value })}
+                      className="w-full rounded border border-slate-300 px-2 py-2 text-center text-sm tabular-nums"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-slate-600 mb-1">Unit</label>
+                    <input
+                      type="text"
+                      value={line.unit}
+                      readOnly={!line.isCustom}
+                      onChange={(e) => updateLine(line.localId, { unit: e.target.value })}
+                      className={
+                        'w-full rounded border px-2 py-2 text-center text-sm ' +
+                        (line.isCustom ? 'border-slate-300 bg-white' : 'border-slate-200 bg-slate-50 text-slate-600')
+                      }
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-slate-600 mb-1">Unit Price (₦)</label>
+                    <input
+                      type="number"
+                      min="0"
+                      step="1"
+                      required
+                      value={line.unitPrice}
+                      onChange={(e) => updateLine(line.localId, { unitPrice: e.target.value })}
+                      className={
+                        'w-full rounded border px-2 py-2 text-right text-sm tabular-nums bg-white ' +
+                        (!line.isCustom && negotiated ? 'border-amber-400 ring-1 ring-amber-200' : 'border-slate-300')
+                      }
+                    />
+                  </div>
+                </div>
+                {!line.isCustom && negotiated && listPrice !== null && (
+                  <div className="flex flex-wrap items-center gap-2 text-[11px] text-amber-800">
+                    <span className="rounded bg-amber-50 border border-amber-200 px-1.5 py-0.5 tabular-nums">
+                      List: {formatNaira(listPrice)}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateLine(line.localId, { unitPrice: String(listPrice), listUnitPrice: String(listPrice) })
+                      }
+                      className="underline"
+                    >
+                      Reset
+                    </button>
+                  </div>
+                )}
+                <div className="flex items-center justify-between border-t border-slate-200 pt-2 text-sm">
+                  <span className="text-xs text-slate-600">Amount</span>
+                  <span className="font-semibold tabular-nums text-slate-900">{formatNaira(lineAmt)}</span>
+                </div>
+              </div>
+            )
+          })}
+        </div>
+
+        {/* Desktop / tablet view */}
+        <div className="hidden sm:block overflow-x-auto">
           <table className="w-full text-sm border-collapse min-w-[680px]">
             <thead>
               <tr className="bg-slate-100 text-slate-700 text-xs uppercase">
@@ -497,7 +623,7 @@ export default function NewInvoiceTab({
                         >
                           {categoryPrices.map((p) => (
                             <option key={p.id} value={p.id}>
-                              {p.name} — {formatNaira(p.unit_price)}/{p.unit}
+                              {categoryKey === 'stone-coated' ? `${p.name} (${p.unit})` : `${p.name} — ${formatNaira(p.unit_price)}/${p.unit}`}
                             </option>
                           ))}
                         </select>
@@ -584,10 +710,9 @@ export default function NewInvoiceTab({
                     <td className="p-2 text-center">
                       <button
                         type="button"
-                        onClick={() =>
-                          setLines((prev) => prev.filter((l) => l.localId !== line.localId))
-                        }
+                        onClick={() => removeLine(line.localId)}
                         title="Remove line"
+                        aria-label="Remove line"
                         className="text-slate-400 hover:text-red-600 font-bold px-2 py-1"
                       >
                         ✕

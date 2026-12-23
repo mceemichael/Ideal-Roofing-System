@@ -3,6 +3,7 @@ import { requireStaffAuth, staffJson } from '@/lib/staff/auth'
 import { todayIsoDate } from '@/lib/staff/constants'
 import type { DepositRow, InvoiceRow } from '@/lib/staff/db'
 import { computeDepositBalance } from '@/lib/staff/math'
+import { recalcInvoiceDepositBalances } from '@/lib/staff/receipt-deposits'
 
 export const dynamic = 'force-dynamic'
 
@@ -107,6 +108,8 @@ export async function POST(req: NextRequest) {
         auth.user.id
       )
       .run()
+
+    if (invoiceId) await recalcInvoiceDepositBalances(auth.db, invoiceId)
 
     const created = await auth.db
       .prepare('SELECT * FROM deposits WHERE id = ?')

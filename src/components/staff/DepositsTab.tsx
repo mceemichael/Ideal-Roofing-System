@@ -337,7 +337,14 @@ export default function DepositsTab({ refreshKey }: Props) {
                   <tr key={dep.id} className="hover:bg-slate-50">
                     <td className="p-3 text-slate-700">{formatDisplayDate(dep.deposit_date)}</td>
                     <td className="p-3">
-                      <div className="font-medium text-slate-900">{dep.client_name}</div>
+                      <div className="font-medium text-slate-900">
+                        {dep.client_name}
+                        {dep.source === 'receipt' && (
+                          <span className="ml-2 inline-block rounded-full bg-blue-100 text-blue-800 px-2 py-0.5 text-[10px] font-semibold uppercase align-middle">
+                            E-Receipt
+                          </span>
+                        )}
+                      </div>
                       {dep.notes && !isEditing && (
                         <div className="text-xs text-slate-500">{dep.notes}</div>
                       )}

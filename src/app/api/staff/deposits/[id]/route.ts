@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server'
 import { requireStaffAuth, staffJson } from '@/lib/staff/auth'
 import type { DepositRow } from '@/lib/staff/db'
 import { computeDepositBalance } from '@/lib/staff/math'
+import { recalcInvoiceDepositBalances } from '@/lib/staff/receipt-deposits'
 
 export const dynamic = 'force-dynamic'
 
@@ -62,6 +63,8 @@ export async function PATCH(
       )
       .bind(depositDate, clientName, totalCost, amountPaid, balanceAmount, deliveryStatus, notes, id)
       .run()
+
+    if (existing.invoice_id) await recalcInvoiceDepositBalances(auth.db, existing.invoice_id)
 
     const updated = await auth.db
       .prepare('SELECT * FROM deposits WHERE id = ?')

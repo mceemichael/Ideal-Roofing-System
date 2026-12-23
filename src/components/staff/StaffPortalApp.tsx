@@ -195,6 +195,12 @@ export default function StaffPortalApp({ initialUser }: Props) {
               </a>
             )}
             <a
+              href="/staff/stock-in/"
+              className="px-4 py-3 text-sm font-semibold whitespace-nowrap border-b-2 border-transparent text-slate-600 hover:text-slate-900"
+            >
+              Stock-In
+            </a>
+            <a
               href="/staff/receipts/"
               className="px-4 py-3 text-sm font-semibold whitespace-nowrap border-b-2 border-transparent text-slate-600 hover:text-slate-900"
             >

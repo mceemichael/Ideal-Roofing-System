@@ -100,6 +100,9 @@ export interface DepositRow {
   created_by_user_id: string
   created_at: string
   updated_at: string
+  /** Set when this deposit row mirrors an e-receipt recorded against the PI. */
+  receipt_id?: string | null
+  source?: string | null
 }
 
 export async function getStaffDb(): Promise<D1Database> {
