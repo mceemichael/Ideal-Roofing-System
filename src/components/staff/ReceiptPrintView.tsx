@@ -3,6 +3,12 @@
 import Link from 'next/link'
 import { COMPANY, THANK_YOU_TEXT, formatDisplayDate } from '@/lib/staff/constants'
 import { RECEIPT_NOTE_TEXT, type ReceiptOut } from '@/lib/staff/receipts'
+import {
+  RECEIPT_STAMP_DATE_SLOT,
+  formatReceiptStampDate,
+  receiptStampKeyForIssuer,
+  shouldShowReceiptStamp,
+} from '@/lib/staff/receipt-stamps'
 
 interface Props {
   receipt: ReceiptOut
@@ -32,6 +38,7 @@ export default function ReceiptPrintView({ receipt, qrSvg = null }: Props) {
   const voided = receipt.is_voided === 1
   const items = receipt.items || []
   const paid = receipt.payment_status === 'PAID'
+  const showStamp = shouldShowReceiptStamp(receipt)
 
   return (
     <div className="min-h-screen bg-slate-100 py-6 px-3 sm:px-6 print:bg-white print:p-0">
@@ -280,7 +287,11 @@ export default function ReceiptPrintView({ receipt, qrSvg = null }: Props) {
             <div className="mt-1 font-semibold text-slate-800">Received By</div>
           </div>
           <div>
-            <div className="border-b border-slate-500 h-8" />
+            {showStamp ? (
+              <ReceiptPaidStamp receipt={receipt} />
+            ) : (
+              <div className="border-b border-slate-500 h-8" />
+            )}
             <div className="mt-1 font-semibold text-slate-800">Authorized Signatory (Signature &amp; Stamp)</div>
           </div>
         </section>
@@ -317,6 +328,39 @@ export default function ReceiptPrintView({ receipt, qrSvg = null }: Props) {
           {THANK_YOU_TEXT}
         </div>
       </article>
+    </div>
+  )
+}
+
+/**
+ * Company PAID stamp with the issuing staff member's signature, and the receipt date
+ * written on the dotted line of the stamp's "Date" slot. Loaded from the authenticated
+ * stamp route (never from public/).
+ */
+function ReceiptPaidStamp({ receipt }: { receipt: ReceiptOut }) {
+  const key = receiptStampKeyForIssuer(receipt.created_by_username, receipt.received_by)
+  const slot = RECEIPT_STAMP_DATE_SLOT[key]
+  const dateText = formatReceiptStampDate(receipt.receipt_date)
+  return (
+    <div className="relative w-full max-w-[230px] [container-type:inline-size]" style={{ aspectRatio: String(slot.aspect) }}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={`/api/staff/receipts/stamp/${key}/`}
+        alt="Ideal Roofing Enterprise PAID stamp"
+        className="absolute inset-0 h-full w-full object-contain"
+      />
+      <span
+        className="absolute whitespace-nowrap text-center font-bold leading-none text-[#1d2a8f]"
+        style={{
+          left: `${slot.cx}%`,
+          top: `${slot.cy}%`,
+          transform: 'translate(-50%, -58%)',
+          fontSize: "4.6cqw",
+          letterSpacing: '0.02em',
+        }}
+      >
+        {dateText}
+      </span>
     </div>
   )
 }
