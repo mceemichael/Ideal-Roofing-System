@@ -47,10 +47,12 @@ const TS_HEADER = 'x-edge-cached-at'
 
 function edgeCacheable(req: Request, url: URL): boolean {
   if (req.method !== 'GET') return false
+  // Never edge-cache private staff portal requests or subdomain traffic.
+  if (url.hostname === 'staff.idealroofingsystem.com') return false
   const p = url.pathname
-  if (p.startsWith('/api/') || p.startsWith('/studio') || p.startsWith('/_next/data/')) return false
+  if (p.startsWith('/staff') || p.startsWith('/api/') || p.startsWith('/studio') || p.startsWith('/_next/data/')) return false
   if (p.startsWith('/wp-content/uploads/')) return false
-  if (req.headers.has('authorization')) return false
+  if (req.headers.has('authorization') || req.headers.get('cookie')?.includes('irs_staff_session=')) return false
   // Next.js client navigation / prefetch (RSC) responses are different documents on the same URL.
   if (req.headers.has('rsc') || req.headers.has('next-router-prefetch') || req.headers.has('next-router-state-tree')) return false
   if (url.searchParams.has('_rsc')) return false

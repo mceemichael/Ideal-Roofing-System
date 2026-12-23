@@ -1,0 +1,121 @@
+import { NextRequest } from 'next/server'
+import { requireStaffAuth, staffJson } from '@/lib/staff/auth'
+import { todayIsoDate } from '@/lib/staff/constants'
+import type { DepositRow, InvoiceRow } from '@/lib/staff/db'
+import { computeDepositBalance } from '@/lib/staff/math'
+
+export const dynamic = 'force-dynamic'
+
+export async function GET(req: NextRequest) {
+  const auth = await requireStaffAuth()
+  if (auth.errorResponse) return auth.errorResponse
+
+  const sp = req.nextUrl.searchParams
+  const q = (sp.get('q') || '').trim()
+  const status = (sp.get('status') || '').trim()
+
+  const conditions: string[] = []
+  const bindings: (string | number)[] = []
+
+  if (q) {
+    conditions.push('(client_name LIKE ? OR invoice_number_text LIKE ? OR notes LIKE ?)')
+    const pat = `%${q}%`
+    bindings.push(pat, pat, pat)
+  }
+  if (status === 'Delivered' || status === 'Not Delivered') {
+    conditions.push('delivery_status = ?')
+    bindings.push(status)
+  }
+
+  const where = conditions.length ? 'WHERE ' + conditions.join(' AND ') : ''
+  const { results } = await auth.db
+    .prepare(`SELECT * FROM deposits ${where} ORDER BY deposit_date DESC, created_at DESC LIMIT 250`)
+    .bind(...bindings)
+    .all<DepositRow>()
+
+  return staffJson({ deposits: results })
+}
+
+export async function POST(req: NextRequest) {
+  const auth = await requireStaffAuth()
+  if (auth.errorResponse) return auth.errorResponse
+
+  try {
+    const body = (await req.json()) as {
+      depositDate?: string
+      clientName?: string
+      invoiceId?: string | null
+      invoiceNumberText?: string
+      totalCost?: number
+      amountPaid?: number
+      deliveryStatus?: 'Delivered' | 'Not Delivered'
+      notes?: string
+    }
+
+    const depositDate = (body.depositDate || todayIsoDate()).trim()
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(depositDate)) {
+      return staffJson({ error: 'Deposit date must be in YYYY-MM-DD format' }, 400)
+    }
+
+    let clientName = (body.clientName || '').trim()
+    let invoiceId: string | null = body.invoiceId ? String(body.invoiceId).trim() : null
+    let invoiceNumberText = (body.invoiceNumberText || 'N/A').trim() || 'N/A'
+    let totalCost = Math.round(Number(body.totalCost ?? 0))
+
+    if (invoiceId) {
+      const inv = await auth.db
+        .prepare('SELECT * FROM invoices WHERE id = ? LIMIT 1')
+        .bind(invoiceId)
+        .first<InvoiceRow>()
+      if (!inv) {
+        return staffJson({ error: 'Linked invoice not found' }, 404)
+      }
+      clientName = clientName || inv.customer_name
+      invoiceNumberText = String(inv.invoice_number)
+      totalCost = inv.total_cost
+    }
+
+    if (!clientName) {
+      return staffJson({ error: 'Client name is required' }, 400)
+    }
+
+    const amountPaid = Math.round(Number(body.amountPaid ?? 0))
+    const balanceAmount = computeDepositBalance(totalCost, amountPaid)
+    const deliveryStatus = body.deliveryStatus === 'Delivered' ? 'Delivered' : 'Not Delivered'
+    const notes = (body.notes || '').trim()
+
+    const id = crypto.randomUUID()
+    await auth.db
+      .prepare(
+        `INSERT INTO deposits (
+           id, deposit_date, client_name, invoice_id, invoice_number_text,
+           total_cost, amount_paid, balance_amount, delivery_status, notes,
+           created_by_user_id
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .bind(
+        id,
+        depositDate,
+        clientName,
+        invoiceId,
+        invoiceNumberText,
+        totalCost,
+        amountPaid,
+        balanceAmount,
+        deliveryStatus,
+        notes,
+        auth.user.id
+      )
+      .run()
+
+    const created = await auth.db
+      .prepare('SELECT * FROM deposits WHERE id = ?')
+      .bind(id)
+      .first<DepositRow>()
+
+    return staffJson({ deposit: created }, 201)
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Failed to create deposit'
+    return staffJson({ error: message }, 400)
+  }
+}
