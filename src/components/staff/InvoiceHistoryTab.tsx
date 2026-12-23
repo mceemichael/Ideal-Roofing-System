@@ -3,7 +3,14 @@
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { formatDisplayDate, formatNaira } from '@/lib/staff/constants'
-import type { CategoryRow, InvoiceRow, SafeStaffUser } from '@/lib/staff/db'
+import type {
+  CategoryRow,
+  InvoiceItemRow,
+  InvoiceRow,
+  PriceItemRow,
+  SafeStaffUser,
+} from '@/lib/staff/db'
+import { buildInvoiceDuplicateDraft, type InvoiceDuplicateDraft } from '@/lib/staff/duplicate'
 
 type InvoiceWithCat = InvoiceRow & { category_label?: string }
 
@@ -11,9 +18,17 @@ interface Props {
   user: SafeStaffUser
   categories: CategoryRow[]
   refreshKey: number
+  priceItems: PriceItemRow[]
+  onDuplicate: (draft: InvoiceDuplicateDraft) => void
 }
 
-export default function InvoiceHistoryTab({ user, categories, refreshKey }: Props) {
+export default function InvoiceHistoryTab({
+  user,
+  categories,
+  refreshKey,
+  priceItems,
+  onDuplicate,
+}: Props) {
   const [invoices, setInvoices] = useState<InvoiceWithCat[]>([])
   const [loading, setLoading] = useState(true)
   const [q, setQ] = useState('')
@@ -22,6 +37,7 @@ export default function InvoiceHistoryTab({ user, categories, refreshKey }: Prop
   const [error, setError] = useState<string | null>(null)
   const [voidingId, setVoidingId] = useState<string | null>(null)
   const [voidReason, setVoidReason] = useState('')
+  const [duplicatingId, setDuplicatingId] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -64,6 +80,39 @@ export default function InvoiceHistoryTab({ user, categories, refreshKey }: Prop
     setVoidingId(null)
     setVoidReason('')
     load()
+  }
+
+  async function handleDuplicate(id: string) {
+    setDuplicatingId(id)
+    setError(null)
+    try {
+      const res = await fetch('/api/staff/invoices/' + id + '/', { cache: 'no-store' })
+      const json = (await res.json()) as {
+        invoice?: InvoiceRow
+        items?: InvoiceItemRow[]
+        error?: string
+      }
+      if (!res.ok || !json.invoice) {
+        setError(json.error || 'Could not load invoice to duplicate')
+        return
+      }
+      // Refresh prices so duplicated lines use the latest locked selling prices
+      let latestPrices = priceItems
+      try {
+        const pRes = await fetch('/api/staff/prices/', { cache: 'no-store' })
+        if (pRes.ok) {
+          const pj = (await pRes.json()) as { items?: PriceItemRow[] }
+          if (Array.isArray(pj.items)) latestPrices = pj.items
+        }
+      } catch {
+        // fall back to prices already loaded by the portal
+      }
+      onDuplicate(buildInvoiceDuplicateDraft(json.invoice, json.items || [], latestPrices))
+    } catch {
+      setError('Network error loading invoice to duplicate')
+    } finally {
+      setDuplicatingId(null)
+    }
   }
 
   return (
@@ -191,6 +240,15 @@ export default function InvoiceHistoryTab({ user, categories, refreshKey }: Prop
                     >
                       PDF / Print
                     </Link>
+                    <button
+                      type="button"
+                      disabled={duplicatingId === inv.id}
+                      onClick={() => handleDuplicate(inv.id)}
+                      title={'Start a new invoice pre-filled from #' + inv.invoice_number}
+                      className="rounded-md border border-[#004aad] text-[#004aad] hover:bg-blue-50 text-xs font-semibold px-2.5 py-1.5 disabled:opacity-50"
+                    >
+                      {duplicatingId === inv.id ? 'Loading…' : 'Duplicate'}
+                    </button>
                     {user.role === 'admin' && inv.status === 'active' && (
                       <button
                         type="button"

@@ -1,10 +1,11 @@
 'use client'
 
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import { formatNaira, todayIsoDate } from '@/lib/staff/constants'
 import type { CategoryRow, PriceItemRow, SafeStaffUser } from '@/lib/staff/db'
 import type { DiscountType } from '@/lib/staff/math'
+import type { InvoiceDuplicateDraft } from '@/lib/staff/duplicate'
 
 interface LineDraft {
   localId: string
@@ -21,6 +22,10 @@ interface Props {
   categories: CategoryRow[]
   priceItems: PriceItemRow[]
   onInvoiceCreated: () => void
+  /** When set, the form is pre-filled as a copy of this invoice. */
+  duplicate?: InvoiceDuplicateDraft | null
+  /** Called when the user clears the duplicate banner (parent remounts a blank form). */
+  onClearDuplicate?: () => void
 }
 
 function makeStandardLine(firstItem?: PriceItemRow): LineDraft {
@@ -52,22 +57,46 @@ export default function NewInvoiceTab({
   categories,
   priceItems,
   onInvoiceCreated,
+  duplicate = null,
+  onClearDuplicate,
 }: Props) {
   const router = useRouter()
-  const [categoryKey, setCategoryKey] = useState(categories[0]?.key || 'stone-coated')
+  const [categoryKey, setCategoryKey] = useState(
+    duplicate?.categoryKey || categories[0]?.key || 'stone-coated'
+  )
+  // Issue date is always today, even when duplicating an older invoice
   const [issueDate, setIssueDate] = useState(todayIsoDate())
-  const [customerName, setCustomerName] = useState('')
-  const [customerLocation, setCustomerLocation] = useState('')
-  const [customerState, setCustomerState] = useState('Lagos State')
-  const [customerPhone, setCustomerPhone] = useState('')
-  const [serviceDesc, setServiceDesc] = useState('')
-  const [gauge, setGauge] = useState('')
-  const [furtherSpecs, setFurtherSpecs] = useState('')
-  const [colour, setColour] = useState('')
+  const [customerName, setCustomerName] = useState(duplicate?.customerName ?? '')
+  const [customerLocation, setCustomerLocation] = useState(duplicate?.customerLocation ?? '')
+  const [customerState, setCustomerState] = useState(duplicate ? duplicate.customerState : 'Lagos State')
+  const [customerPhone, setCustomerPhone] = useState(duplicate?.customerPhone ?? '')
+  const [serviceDesc, setServiceDesc] = useState(duplicate?.serviceDesc ?? '')
+  const [gauge, setGauge] = useState(duplicate?.gauge ?? '')
+  const [furtherSpecs, setFurtherSpecs] = useState(duplicate?.furtherSpecs ?? '')
+  const [colour, setColour] = useState(duplicate?.colour ?? '')
+  // Prepared By is always the currently signed-in user (editable as usual)
   const [preparedBy, setPreparedBy] = useState(user.displayName)
-  const [discountType, setDiscountType] = useState<DiscountType>('none')
-  const [discountValue, setDiscountValue] = useState('0')
-  const [lines, setLines] = useState<LineDraft[]>([])
+  const [discountType, setDiscountType] = useState<DiscountType>(duplicate?.discountType ?? 'none')
+  const [discountValue, setDiscountValue] = useState(duplicate?.discountValue ?? '0')
+  const [lines, setLines] = useState<LineDraft[]>(() =>
+    duplicate
+      ? duplicate.lines.map((l) => ({
+          localId: crypto.randomUUID(),
+          isCustom: l.isCustom,
+          priceItemId: l.priceItemId,
+          itemName: l.itemName,
+          quantity: l.quantity,
+          unit: l.unit,
+          unitPrice: l.unitPrice,
+        }))
+      : []
+  )
+  // While the category is still the duplicated invoice's category, keep the copied
+  // specs and lines instead of resetting to category defaults (safe under StrictMode).
+  const duplicateCategoryRef = useRef<string | null>(duplicate?.categoryKey ?? null)
+  const convertedCount = duplicate
+    ? duplicate.lines.filter((l) => l.convertedFromInactivePriceItem).length
+    : 0
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -84,6 +113,8 @@ export default function NewInvoiceTab({
   // Apply category defaults & reset initial line when category changes
   useEffect(() => {
     if (!currentCategory) return
+    if (duplicateCategoryRef.current && currentCategory.key === duplicateCategoryRef.current) return
+    duplicateCategoryRef.current = null
     setServiceDesc(currentCategory.default_service || '')
     setGauge(currentCategory.default_gauge || '')
     setFurtherSpecs(currentCategory.default_specs || '')
@@ -189,6 +220,36 @@ export default function NewInvoiceTab({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
+      {duplicate && (
+        <div className="rounded-lg bg-amber-50 border border-amber-300 px-4 py-3 text-sm text-amber-900 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div className="font-semibold">
+              Duplicated from Invoice #{duplicate.sourceInvoiceNumber} — review details and save to
+              issue a new invoice number.
+            </div>
+            <div className="text-xs mt-0.5">
+              The issue date is set to today and price list items use the current selling prices.
+              The original invoice is not changed.
+              {convertedCount > 0 && (
+                <>
+                  {' '}
+                  {convertedCount} item{convertedCount === 1 ? '' : 's'} from the original invoice{' '}
+                  {convertedCount === 1 ? 'is' : 'are'} no longer on the active price list and{' '}
+                  {convertedCount === 1 ? 'was' : 'were'} copied as custom line
+                  {convertedCount === 1 ? '' : 's'} with the original price.
+                </>
+              )}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => onClearDuplicate?.()}
+            className="rounded-md border border-amber-400 bg-white hover:bg-amber-100 text-amber-900 text-xs font-semibold px-3 py-1.5"
+          >
+            Clear &amp; start blank invoice
+          </button>
+        </div>
+      )}
       {error && (
         <div className="rounded-lg bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700">
           {error}

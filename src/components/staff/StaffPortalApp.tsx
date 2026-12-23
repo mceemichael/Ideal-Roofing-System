@@ -9,6 +9,7 @@ import InvoiceHistoryTab from './InvoiceHistoryTab'
 import DepositsTab from './DepositsTab'
 import PriceListTab from './PriceListTab'
 import UsersTab from './UsersTab'
+import type { InvoiceDuplicateDraft } from '@/lib/staff/duplicate'
 
 type TabKey = 'new' | 'history' | 'deposits' | 'prices' | 'users'
 
@@ -24,6 +25,9 @@ export default function StaffPortalApp({ initialUser }: Props) {
   const [priceItems, setPriceItems] = useState<PriceItemRow[]>([])
   const [loadingRef, setLoadingRef] = useState(true)
   const [refreshKey, setRefreshKey] = useState(0)
+  const [duplicateDraft, setDuplicateDraft] = useState<InvoiceDuplicateDraft | null>(null)
+  // Bumped to force NewInvoiceTab to remount (fresh form) for each duplicate/clear
+  const [newFormKey, setNewFormKey] = useState(0)
 
   // Change password modal
   const [pwOpen, setPwOpen] = useState(false)
@@ -77,6 +81,18 @@ export default function StaffPortalApp({ initialUser }: Props) {
     setCurrentPassword('')
     setNewPassword('')
     setPwMsg({ type: 'ok', text: 'Password updated successfully.' })
+  }
+
+  function handleDuplicate(draft: InvoiceDuplicateDraft) {
+    setDuplicateDraft(draft)
+    setNewFormKey((k) => k + 1)
+    setActiveTab('new')
+    if (typeof window !== 'undefined') window.scrollTo({ top: 0 })
+  }
+
+  function handleClearDuplicate() {
+    setDuplicateDraft(null)
+    setNewFormKey((k) => k + 1)
   }
 
   const tabs: Array<{ key: TabKey; label: string }> = [
@@ -141,7 +157,11 @@ export default function StaffPortalApp({ initialUser }: Props) {
               <button
                 key={tab.key}
                 type="button"
-                onClick={() => setActiveTab(tab.key)}
+                onClick={() => {
+                  // Opening "New Invoice" from the tab bar starts a blank invoice
+                  if (tab.key === 'new' && duplicateDraft) handleClearDuplicate()
+                  setActiveTab(tab.key)
+                }}
                 className={
                   'px-4 py-3 text-sm font-semibold whitespace-nowrap border-b-2 transition ' +
                   (activeTab === tab.key
@@ -166,10 +186,14 @@ export default function StaffPortalApp({ initialUser }: Props) {
           <>
             {activeTab === 'new' && (
               <NewInvoiceTab
+                key={newFormKey}
                 user={user}
+                duplicate={duplicateDraft}
+                onClearDuplicate={handleClearDuplicate}
                 categories={categories}
                 priceItems={priceItems}
                 onInvoiceCreated={() => {
+                  setDuplicateDraft(null)
                   setRefreshKey((k) => k + 1)
                   loadReferenceData()
                 }}
@@ -180,6 +204,8 @@ export default function StaffPortalApp({ initialUser }: Props) {
                 user={user}
                 categories={categories}
                 refreshKey={refreshKey}
+                priceItems={priceItems}
+                onDuplicate={handleDuplicate}
               />
             )}
             {activeTab === 'deposits' && <DepositsTab refreshKey={refreshKey} />}

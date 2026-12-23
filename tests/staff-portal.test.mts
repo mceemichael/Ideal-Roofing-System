@@ -98,3 +98,86 @@ test('Session token generation, SHA-256 hashing, and constant-time string compar
   assert.equal(timingSafeEqualString('secret-token', 'secret-tokeN'), false)
   assert.equal(timingSafeEqualString('short', 'longer-string'), false)
 })
+
+import { buildInvoiceDuplicateDraft } from '../src/lib/staff/duplicate.ts'
+
+test('buildInvoiceDuplicateDraft copies details, refreshes locked prices, and falls back for inactive items', () => {
+  const invoice = {
+    invoice_number: 38001,
+    category_key: 'stone-coated',
+    customer_name: 'Mr Adewale',
+    customer_location: 'Lekki',
+    customer_state: 'Lagos State',
+    customer_phone: '08012345678',
+    service_desc: 'Supply of stone-coated roof',
+    gauge: '0.55mm',
+    further_specs: 'New Zealand Standard',
+    colour: 'Black',
+    discount_type: 'percent',
+    discount_value: 5,
+  }
+  const prices = [
+    { id: 'p-bond', category_key: 'stone-coated', name: 'Bond 0.55mm', unit: 'sqm', unit_price: 5500, active: 1 },
+    { id: 'p-old', category_key: 'stone-coated', name: 'Old Tile', unit: 'sqm', unit_price: 4000, active: 0 },
+    { id: 'p-alu', category_key: 'aluminium', name: 'Longspan', unit: 'm', unit_price: 3000, active: 1 },
+  ]
+  const items = [
+    { price_item_id: 'p-bond', item_name: 'Bond 0.55mm', quantity: 120, unit: 'sqm', unit_price: 5000, is_custom: 0 },
+    { price_item_id: 'p-old', item_name: 'Old Tile', quantity: 10, unit: 'sqm', unit_price: 4000, is_custom: 0 },
+    { price_item_id: 'p-gone', item_name: 'Removed Item', quantity: 2, unit: 'pcs', unit_price: 750, is_custom: 0 },
+    { price_item_id: null, item_name: 'Installation', quantity: 1, unit: 'lot', unit_price: 230000, is_custom: 1 },
+  ]
+
+  const draft = buildInvoiceDuplicateDraft(invoice, items, prices)
+  assert.equal(draft.sourceInvoiceNumber, 38001)
+  assert.equal(draft.categoryKey, 'stone-coated')
+  assert.equal(draft.customerName, 'Mr Adewale')
+  assert.equal(draft.customerLocation, 'Lekki')
+  assert.equal(draft.customerState, 'Lagos State')
+  assert.equal(draft.customerPhone, '08012345678')
+  assert.equal(draft.serviceDesc, 'Supply of stone-coated roof')
+  assert.equal(draft.gauge, '0.55mm')
+  assert.equal(draft.furtherSpecs, 'New Zealand Standard')
+  assert.equal(draft.colour, 'Black')
+  assert.equal(draft.discountType, 'percent')
+  assert.equal(draft.discountValue, '5')
+  assert.equal('issueDate' in draft, false)
+  assert.equal('preparedBy' in draft, false)
+
+  assert.equal(draft.lines.length, 4)
+  // Active price item: current locked price (5500), not the stale 5000
+  assert.deepEqual(draft.lines[0], {
+    isCustom: false,
+    priceItemId: 'p-bond',
+    itemName: 'Bond 0.55mm',
+    quantity: '120',
+    unit: 'sqm',
+    unitPrice: '5500',
+    convertedFromInactivePriceItem: false,
+  })
+  // Deactivated and removed price items fall back to custom lines with original values
+  assert.equal(draft.lines[1].isCustom, true)
+  assert.equal(draft.lines[1].convertedFromInactivePriceItem, true)
+  assert.equal(draft.lines[1].itemName, 'Old Tile')
+  assert.equal(draft.lines[1].unitPrice, '4000')
+  assert.equal(draft.lines[2].isCustom, true)
+  assert.equal(draft.lines[2].convertedFromInactivePriceItem, true)
+  assert.equal(draft.lines[2].itemName, 'Removed Item')
+  assert.equal(draft.lines[2].quantity, '2')
+  assert.equal(draft.lines[2].unit, 'pcs')
+  assert.equal(draft.lines[2].unitPrice, '750')
+  // Custom line copied as-is
+  assert.equal(draft.lines[3].isCustom, true)
+  assert.equal(draft.lines[3].convertedFromInactivePriceItem, false)
+  assert.equal(draft.lines[3].itemName, 'Installation')
+  assert.equal(draft.lines[3].unitPrice, '230000')
+
+  const noDiscount = buildInvoiceDuplicateDraft(
+    { ...invoice, discount_type: 'none', discount_value: 0 },
+    [],
+    prices
+  )
+  assert.equal(noDiscount.discountType, 'none')
+  assert.equal(noDiscount.discountValue, '0')
+  assert.equal(noDiscount.lines.length, 0)
+})
