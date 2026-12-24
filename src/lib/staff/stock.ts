@@ -283,15 +283,81 @@ export function computeAluzincInventory(
   return computeStoneInventory(inventory, stockIn, mapped)
 }
 
+
+/**
+ * Accessories (AC-* SKUs) live in the Gutter & Accessories stock table, but staff often log them
+ * on a Stone-coated sale (e.g. Gerard nails, Sunbreaker, Abro Roof Cement on a stone order).
+ * Names used on the stone-coated price list / proforma are mapped to the stock item name here.
+ * Keys and values are normalised (normText).
+ */
+const ACCESSORY_ALIASES: Record<string, string> = {
+  'gerard/stone-coated nail': 'gerard nail',
+  'gerard/stone coated nail': 'gerard nail',
+  'gerard stone-coated nail': 'gerard nail',
+  'stone-coated nail': 'gerard nail',
+  'gerard nails': 'gerard nail',
+  'sunbreaker (blade)': 'sunbreaker',
+  'sunbreaker blade': 'sunbreaker',
+}
+
+/** Normalised Gutter & Accessories item name for a sale's product/item, resolving accessory aliases. */
+export function accessoryItemName(name: unknown): string {
+  const n = normText(name)
+  return ACCESSORY_ALIASES[n] ?? n
+}
+
+function isAccessorySku(row: GutterInventoryRow): boolean {
+  return normText(row.sku).startsWith('ac-')
+}
+
+export interface OwnCategoryInventory {
+  stone?: StoneInventoryRow[]
+  aluzinc?: AluzincInventoryRow[]
+}
+
+/**
+ * "From store" sales logged outside the Gutter category that deduct from Gutter & Accessories stock.
+ * A sale qualifies when it is not voided, its product name is not a product of its own category's
+ * inventory (so it can never be deducted twice), and its name (after accessory alias
+ * normalisation) matches a Gutter & Accessories item. Stone sales may match any Gutter &
+ * Accessories item; other categories (Alu Zinc, Aluminium) only match AC-* accessory SKUs.
+ * Returns the original sale rows (matched by object identity in findUnmatchedSales).
+ */
+export function crossCategoryGutterSales(
+  gutter: GutterInventoryRow[],
+  sales: StockSaleRow[],
+  own: OwnCategoryInventory = {}
+): StockSaleRow[] {
+  const items = new Map<string, GutterInventoryRow>()
+  for (const r of gutter) items.set(normText(r.item), r)
+  const stoneProducts = new Set((own.stone ?? []).map((r) => normText(r.product)))
+  const aluzincProducts = new Set((own.aluzinc ?? []).map((r) => normText(r.product)))
+  const out: StockSaleRow[] = []
+  for (const s of sales) {
+    if (s.is_voided || !isFromStore(s.source) || s.category === 'gutter') continue
+    if (s.category !== 'stone' && s.category !== 'aluzinc' && s.category !== 'aluminium') continue
+    const ownName = normText(s.product_or_item)
+    if (s.category === 'stone' && stoneProducts.has(ownName)) continue
+    if (s.category === 'aluzinc' && aluzincProducts.has(ownName)) continue
+    const sku = items.get(accessoryItemName(s.product_or_item))
+    if (!sku) continue
+    if (s.category !== 'stone' && !isAccessorySku(sku)) continue
+    out.push(s)
+  }
+  return out
+}
+
 export function computeGutterInventory(
   inventory: GutterInventoryRow[],
   stockIn: GutterStockInRow[],
-  sales: StockSaleRow[]
+  sales: StockSaleRow[],
+  own: OwnCategoryInventory = {}
 ): GutterStockLine[] {
   const receipts = stockIn.filter((r) => !r.is_voided)
-  const sold = sales.filter(
-    (s) => !s.is_voided && s.category === 'gutter' && isFromStore(s.source)
-  )
+  const sold = [
+    ...sales.filter((s) => !s.is_voided && s.category === 'gutter' && isFromStore(s.source)),
+    ...crossCategoryGutterSales(inventory, sales, own),
+  ]
   return inventory.map((row) => {
     const item = normText(row.item)
     const tracks = Number(row.tracks_colour) === 1
@@ -310,7 +376,7 @@ export function computeGutterInventory(
     let soldBlack = 0
     let soldWhite = 0
     for (const s of sold) {
-      if (normText(s.product_or_item) !== item) continue
+      if (accessoryItemName(s.product_or_item) !== item) continue
       if (!(isoDate(s.sale_date) > cutoff)) continue
       if (inBlackColours(s.colour)) soldBlack += num(s.qty)
       else if (normText(s.colour) === 'white') soldWhite += num(s.qty)
@@ -360,6 +426,7 @@ export function findUnmatchedSales(
   const gutterItems = new Map<string, GutterInventoryRow>()
   for (const r of gutter) gutterItems.set(normText(r.item), r)
 
+  const crossIds = new Set(crossCategoryGutterSales(gutter, sales, { stone, aluzinc }))
   const out: UnmatchedSale[] = []
   for (const s of sales) {
     if (s.is_voided || !isFromStore(s.source)) continue
@@ -369,10 +436,12 @@ export function findUnmatchedSales(
     let cutoff = '0000-00-00'
     if (s.category === 'aluzinc') {
       if (aluzincKeys.has(stoneKey(s.product_or_item, s.colour, s.grade))) continue
+      if (crossIds.has(s)) continue
       reason = 'Product / Colour / Gauge does not match any Alu Zinc SKU'
       cutoff = aluzinc.map((r) => countCutoff(r.count_date)).sort()[0] ?? '0000-00-00'
     } else if (s.category === 'stone') {
       if (stoneKeys.has(stoneKey(s.product_or_item, s.colour, s.grade))) continue
+      if (crossIds.has(s)) continue
       const sameProduct = stoneProducts.get(normText(s.product_or_item)) || []
       reason = sameProduct.length
         ? 'Product exists but Colour/Grade does not match any Stone SKU'
@@ -381,7 +450,7 @@ export function findUnmatchedSales(
       const pool = sameProduct.length ? sameProduct : stone
       cutoff = pool.map((r) => countCutoff(r.count_date)).sort()[0] ?? '0000-00-00'
     } else {
-      const sku = gutterItems.get(normText(s.product_or_item))
+      const sku = gutterItems.get(accessoryItemName(s.product_or_item))
       if (!sku) {
         reason = 'Item does not match any Gutter SKU'
         cutoff = gutter.map((r) => countCutoff(r.count_date)).sort()[0] ?? '0000-00-00'

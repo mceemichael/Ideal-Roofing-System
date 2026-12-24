@@ -44,7 +44,10 @@ export async function loadStockBook(db: D1Database) {
     ...portal.results.map((s) => ({ ...s, origin: 'portal' as const })),
   ]
   const stoneInventory = computeStoneInventory(stoneInv.results, stoneIn.results, sales)
-  const gutterInventory = computeGutterInventory(gutterInv.results, gutterIn.results, sales)
+  const gutterInventory = computeGutterInventory(gutterInv.results, gutterIn.results, sales, {
+    stone: stoneInv.results,
+    aluzinc: aluzincInv.results,
+  })
   const aluzincInventory = computeAluzincInventory(aluzincInv.results, aluzincIn.results, sales)
   const unmatchedSales = findUnmatchedSales(stoneInv.results, gutterInv.results, sales, aluzincInv.results)
   const summary = summarizeStock(stoneInventory, gutterInventory, aluzincInventory)
