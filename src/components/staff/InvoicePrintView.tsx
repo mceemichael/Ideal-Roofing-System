@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { useOnePagePrint } from '@/components/staff/useOnePagePrint'
 import {
   BANK_ACCOUNTS,
   COMPANY,
@@ -29,13 +30,14 @@ export default function InvoicePrintView({
   category,
   qrSvg = null,
 }: Props) {
+  const { wrapperRef, sheetRef, printNow } = useOnePagePrint<HTMLDivElement, HTMLElement>()
   const paymentTerms = getPaymentTerms(category?.turnaround_hours ?? 12)
   const customerLocationLine = [invoice.customer_location, invoice.customer_state]
     .filter(Boolean)
     .join(', ')
 
   return (
-    <div className="min-h-screen bg-slate-100 py-6 px-3 sm:px-6 print:bg-white print:p-0">
+    <div className="print-page-shell min-h-screen bg-slate-100 py-6 px-3 sm:px-6 print:bg-white print:p-0 print:min-h-0">
       {/* Top action bar (hidden in print/PDF) */}
       <div className="no-print max-w-[210mm] mx-auto mb-4 flex flex-wrap items-center justify-between gap-3 bg-white border border-slate-200 rounded-lg px-4 py-3 shadow-sm">
         <div className="flex items-center gap-3">
@@ -51,7 +53,7 @@ export default function InvoicePrintView({
         </div>
         <button
           type="button"
-          onClick={() => window.print()}
+          onClick={printNow}
           className="rounded-md bg-[#004aad] hover:bg-[#003b8a] text-white font-semibold text-sm px-4 py-2 shadow-sm"
         >
           Print / Save as PDF
@@ -59,7 +61,8 @@ export default function InvoicePrintView({
       </div>
 
       {/* A4 Proforma Invoice Sheet */}
-      <article className="invoice-sheet relative max-w-[210mm] mx-auto bg-white shadow-lg border border-slate-300 px-6 py-5 sm:px-8 sm:py-6 text-[#111827]">
+      <div ref={wrapperRef} className="print-fit-wrapper max-w-[210mm] mx-auto">
+      <article ref={sheetRef} className="invoice-sheet relative bg-white shadow-lg border border-slate-300 px-6 py-5 sm:px-8 sm:py-6 text-[#111827]">
         {invoice.status === 'void' && (
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center z-10">
             <div className="border-8 border-red-600/40 text-red-600/35 text-7xl font-black tracking-widest uppercase px-8 py-4 -rotate-12">
@@ -320,6 +323,7 @@ export default function InvoicePrintView({
           <p className="italic text-[#9f1239]">{PROFORMA_DISCLAIMER}</p>
         </footer>
       </article>
+      </div>
     </div>
   )
 }

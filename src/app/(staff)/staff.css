@@ -21,7 +21,7 @@
 
 @page {
   size: A4 portrait;
-  margin: 10mm;
+  margin: 6mm;
 }
 
 @media print {
@@ -31,6 +31,8 @@
     color: #000000 !important;
     margin: 0 !important;
     padding: 0 !important;
+    min-height: 0 !important;
+    height: auto !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
   }
@@ -54,4 +56,81 @@
     max-width: 100% !important;
     width: 100% !important;
   }
+
+  /* One-page A4 print: outer shell never forces a full viewport height */
+  .print-page-shell {
+    min-height: 0 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: #ffffff !important;
+  }
+
+  .print-fit-wrapper {
+    margin: 0 !important;
+    padding: 0 !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  /* Slightly tighter vertical spacing so standard PIs / receipts fit at 100% */
+  .invoice-sheet {
+    padding: 0 !important;
+  }
+
+  .invoice-sheet > header {
+    padding-bottom: 6px !important;
+  }
+
+  .invoice-sheet > header img {
+    height: 78px !important;
+  }
+
+  .invoice-sheet > div,
+  .invoice-sheet > section,
+  .invoice-sheet > p {
+    margin-top: 0 !important;
+  }
+
+  .invoice-sheet > * + * {
+    margin-bottom: 6px !important;
+  }
+
+  .invoice-sheet > section.grid {
+    margin-bottom: 8px !important;
+  }
+
+  .invoice-sheet .min-h-\[64px\] {
+    min-height: 0 !important;
+    padding-top: 4px !important;
+    padding-bottom: 4px !important;
+  }
+
+  .invoice-sheet .invoice-items-table th,
+  .invoice-sheet .invoice-items-table td {
+    padding-top: 3px !important;
+    padding-bottom: 3px !important;
+  }
+
+  .invoice-sheet .invoice-items-table tfoot td {
+    padding-top: 4px !important;
+    padding-bottom: 4px !important;
+  }
+
+  .invoice-sheet tr,
+  .invoice-sheet header,
+  .invoice-sheet footer,
+  .invoice-sheet section {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .invoice-sheet [aria-label^="QR code"] {
+    width: 62px !important;
+    height: 62px !important;
+  }
+
+  .invoice-sheet .receipt-stamp {
+    max-width: 200px !important;
+  }
 }
+
