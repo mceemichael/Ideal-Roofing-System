@@ -4,7 +4,7 @@ import type { Metadata } from 'next'
 import { sanityFetch } from '../../../../../sanity/client'
 import { authorBySlugQuery, allAuthorSlugsQuery } from '../../../../../sanity/queries'
 import { imageSrc } from '../../../../../sanity/image'
-import { buildMetadata } from '@/lib/seo'
+import { buildMetadata, NOINDEX_ROBOTS } from '@/lib/seo'
 import { site } from '@/lib/site'
 import { breadcrumbSchema, graph, organizationSchema, websiteSchema } from '@/lib/schema'
 import Container from '@/components/Container'
@@ -35,7 +35,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const postCount = (author.posts || []).length
   const articleWord = postCount === 1 ? 'article' : 'articles'
 
-  return buildMetadata({
+  // Thin author archive: noindex, follow (Search Console plan, 16 Nov 2026).
+  return {
+    ...buildMetadata({
     path: '/author/' + slug + '/',
     // The layout applies no title suffix (matches live WordPress posts/pages);
     // archive titles build their own, matching live WordPress archive titles.
@@ -44,7 +46,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       author.bio ||
       postCount + ' roofing ' + articleWord + ' by ' + author.name +
         ' at Ideal Roofing System, Nigeria\'s trusted roofing supplier and installer.',
-  })
+    }),
+    robots: NOINDEX_ROBOTS,
+  }
 }
 
 export default async function AuthorPage({ params }: Props) {

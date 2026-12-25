@@ -5,12 +5,8 @@ import { site } from '@/lib/site'
 export default async function robots(): Promise<MetadataRoute.Robots> {
   const base = process.env.NEXT_PUBLIC_SITE_URL || site.url
 
-  // Belt and braces: preview deployments must never be indexed, even if the
-  // X-Robots-Tag header in next.config.mjs were somehow bypassed. Checking the
-  // actual request host (not just VERCEL_ENV) also catches the one-off Vercel
-  // quirk where a brand-new project's first deploy is auto-promoted to
-  // "production" despite the real domain not being attached yet — see
-  // middleware.ts's isNonCanonicalHost().
+  // Belt and braces: preview deployments and private subdomains (such as
+  // staff.idealroofingsystem.com) must never be indexed.
   const requestHost = (await headers()).get('host')
   let canonicalHost: string | null = null
   try {
@@ -31,9 +27,8 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
       {
         userAgent: '*',
         allow: '/',
-        // Query-string URLs would otherwise create infinite crawlable
-        // variants of the same page and waste crawl budget.
-        disallow: ['/api/', '/studio/', '/*?s=', '/*?p=', '/*?page_id='],
+        // Block private staff portal, API routes, studio, and query-string variants.
+        disallow: ['/staff/', '/api/staff/', '/api/', '/studio/', '/verify/', '/*?s=', '/*?p=', '/*?page_id='],
       },
     ],
     sitemap: base + '/sitemap.xml',

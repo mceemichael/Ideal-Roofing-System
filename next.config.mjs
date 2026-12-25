@@ -8,8 +8,13 @@ import { redirects } from './src/lib/redirects.js'
  * Until it is set, uploads are proxied from the old WordPress host so nothing
  * 404s during the transition. Replace this before you decommission WP.
  */
-const MEDIA_ORIGIN =
-  process.env.MEDIA_ORIGIN || 'https://idealroofingsystem.com'
+// Uploads now ship as static assets in public/wp-content/uploads (served by
+// the Worker itself). MEDIA_ORIGIN is optional: only set it to proxy to an
+// external store. Never default to this site's own host (self-loop).
+const MEDIA_ORIGIN = process.env.MEDIA_ORIGIN || ''
+
+const STUDIO_URL =
+  process.env.NEXT_PUBLIC_STUDIO_URL || 'https://ideal-roofing-system.sanity.studio'
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
@@ -45,18 +50,29 @@ const nextConfig = {
   },
 
   async redirects() {
-    return redirects
+    return [
+      // Studio now lives on Sanity's free hosting so the Cloudflare Worker
+      // stays under 3 MB. Temporary (307) so the old /studio bookmark works
+      // without search engines treating it as a permanent move.
+      { source: '/studio', destination: STUDIO_URL, permanent: false },
+      { source: '/studio/:path*', destination: STUDIO_URL + '/:path*', permanent: false },
+      ...redirects,
+    ]
   },
 
   async rewrites() {
-    return [
-      // Keep legacy media URLs alive. Google Images, Pinterest pins and
-      // Facebook shares all depend on these exact paths resolving.
-      {
-        source: '/wp-content/uploads/:path*',
-        destination: MEDIA_ORIGIN + '/wp-content/uploads/:path*',
-      },
-    ]
+    // Legacy media URLs are served from public/wp-content/uploads.
+    // Static files win over rewrites, so this only proxies files that are
+    // NOT in public/ when MEDIA_ORIGIN is explicitly set.
+    if (!MEDIA_ORIGIN) return []
+    return {
+      fallback: [
+        {
+          source: '/wp-content/uploads/:path*',
+          destination: MEDIA_ORIGIN + '/wp-content/uploads/:path*',
+        },
+      ],
+    }
   },
 
   async headers() {

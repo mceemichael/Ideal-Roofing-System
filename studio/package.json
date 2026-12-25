@@ -1,0 +1,21 @@
+{
+  "name": "ideal-roofing-studio",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "dev": "sanity dev",
+    "build": "sanity build",
+    "deploy": "sanity deploy"
+  },
+  "dependencies": {
+    "sanity": "^3.68.0",
+    "@sanity/vision": "^3.68.0",
+    "@sanity/ui": "^2.16.26",
+    "@sanity/icons": "^3.8.0",
+    "styled-components": "^6.1.13",
+    "@sanity/image-url": "^1.1.0",
+    "@portabletext/react": "^3.2.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  }
+}

@@ -3,7 +3,7 @@ import type { Metadata } from 'next'
 import { sanityFetch } from '../../../../../../sanity/client'
 import { postsPageQuery } from '../../../../../../sanity/queries'
 import { POSTS_PER_PAGE } from '@/lib/site'
-import { buildMetadata } from '@/lib/seo'
+import { buildMetadata, NOINDEX_ROBOTS } from '@/lib/seo'
 import { breadcrumbSchema, graph, organizationSchema, websiteSchema } from '@/lib/schema'
 import Container from '@/components/Container'
 import PageHeader from '@/components/PageHeader'
@@ -45,6 +45,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     }),
     // Page 2+ is self-canonical. Canonicalising these back to page 1 is a
     // common mistake that hides every post beyond the first page from Google.
+    // noindex, follow: the archive itself stays out of the index, but Google
+    // still follows it to the posts (Search Console plan, 16 Nov 2026).
+    robots: NOINDEX_ROBOTS,
   }
 }
 

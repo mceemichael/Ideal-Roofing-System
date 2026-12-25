@@ -89,7 +89,13 @@ export async function POST(req: NextRequest) {
     indexNowPaths.push('/', '/blogs-and-projects/')
   }
 
-  const indexNow = await submitIndexNow(indexNowPaths)
+  // Only the canonical production host may ping IndexNow, so preview /
+  // workers.dev revalidate tests never notify search engines.
+  const host = (req.headers.get('host') || '').toLowerCase().split(':')[0]
+  const isCanonicalHost = host === 'idealroofingsystem.com'
+  const indexNow = isCanonicalHost
+    ? await submitIndexNow(indexNowPaths)
+    : { submitted: [], skipped: 'non-canonical host: ' + host }
 
   return NextResponse.json({ revalidated, indexNow, now: Date.now() })
 }

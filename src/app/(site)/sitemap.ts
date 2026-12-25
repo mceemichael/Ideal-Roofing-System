@@ -1,6 +1,7 @@
 import type { MetadataRoute } from 'next'
-import { site, POSTS_PER_PAGE } from '@/lib/site'
+import { site } from '@/lib/site'
 import { absoluteUrl } from '@/lib/seo'
+import { escapeSitemapXmlText } from '@/lib/sitemap-xml'
 import { imageSrc } from '../../../sanity/image'
 import { sanityFetch } from '../../../sanity/client'
 import { sitemapQuery, sitemapMediaQuery } from '../../../sanity/queries'
@@ -50,15 +51,33 @@ type MediaData = {
   pages: Array<{ slug: string; images?: MediaImage[] }>
 }
 
-// Pricelist pages are the commercial core and change most often.
-const HIGH_PRIORITY = new Set([
-  'price-of-aluminium-roofing-sheets-in-2026',
-  'price-of-stone-coated-gerard-in-lagos-2025',
-  'price-of-pvc-rain-gutter-water-collector',
-  'price-of-alu-zinc-in-lagos',
+// Price-list pages are the most important pages on the site (owner, 16 Nov
+// 2026): every one is listed at priority 1.0, weekly. Includes the two
+// category-archive price lists.
+const PRICELIST_SLUGS = new Set([
   'pricelist',
-  'roof-area-calculator',
+  'stone-coated-pricelist',
+  'aluminium-pricelist',
+  'price-of-stone-coated-gerard-in-lagos-2025',
+  'price-of-aluminium-roofing-sheets-in-2026',
+  'price-of-alu-zinc-in-lagos',
+  'price-of-pvc-rain-gutter-water-collector',
+  'ideal-roof-paint-price-list',
+  'aluminium-roofing-sheets-types-grades-price',
 ])
+
+// Other commercial tools that change often.
+const HIGH_PRIORITY = new Set(['roof-area-calculator'])
+
+function prio(slug: string, fallback: number): number {
+  return PRICELIST_SLUGS.has(slug) ? 1.0 : HIGH_PRIORITY.has(slug) ? 0.9 : fallback
+}
+function freq(slug: string, fallback: 'weekly' | 'monthly'): 'weekly' | 'monthly' {
+  return PRICELIST_SLUGS.has(slug) || HIGH_PRIORITY.has(slug) ? 'weekly' : fallback
+}
+
+// Category archives that are real price-list pages (not thin listings).
+const MONEY_CATEGORY_SLUGS = new Set(['stone-coated-pricelist', 'aluminium-pricelist'])
 
 function when(...values: Array<string | undefined>): Date {
   for (const v of values) {
@@ -81,7 +100,8 @@ function imageUrls(images?: MediaImage[]): string[] {
     // keeps the sitemap small enough to parse quickly.
     if (urls.size >= 20) break
   }
-  return [...urls]
+  // Next 15 interpolates image/video text directly into its XML.
+  return [...urls].map(escapeSitemapXmlText)
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
@@ -128,8 +148,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     entries.push({
       url: absoluteUrl('/' + p.slug + '/'),
       lastModified: when(p.updatedAt),
-      changeFrequency: 'monthly',
-      priority: HIGH_PRIORITY.has(p.slug) ? 0.9 : 0.7,
+      changeFrequency: freq(p.slug, 'monthly'),
+      priority: prio(p.slug, 0.7),
       ...(images.length ? { images } : {}),
     })
   }
@@ -142,18 +162,18 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     entries.push({
       url: absoluteUrl('/' + p.slug + '/'),
       lastModified: when(p.updatedAt, p.publishedAt),
-      changeFrequency: HIGH_PRIORITY.has(p.slug) ? 'weekly' : 'monthly',
-      priority: HIGH_PRIORITY.has(p.slug) ? 0.9 : 0.6,
+      changeFrequency: freq(p.slug, 'monthly'),
+      priority: prio(p.slug, 0.6),
       ...(images.length ? { images } : {}),
       // Replaces the old video-sitemap.xml.
       ...(m?.videoUrl
         ? {
             videos: [
               {
-                title: m.title || p.slug,
-                thumbnail_loc: images[0] || absoluteUrl(site.logo).replace(/\/$/, ''),
-                description: m.excerpt || m.title || p.slug,
-                content_loc: m.videoUrl,
+                title: escapeSitemapXmlText(m.title || p.slug),
+                thumbnail_loc: images[0] || escapeSitemapXmlText(absoluteUrl(site.logo).replace(/\/$/, '')),
+                description: escapeSitemapXmlText(m.excerpt || m.title || p.slug),
+                content_loc: escapeSitemapXmlText(m.videoUrl),
                 publication_date: m.publishedAt,
               },
             ],
@@ -162,56 +182,37 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     })
   }
 
-  // Blog index + its pagination, matching the WordPress URL shape.
-  const postCount = (data.posts || []).length
-  const totalPages = Math.max(1, Math.ceil(postCount / POSTS_PER_PAGE))
-  for (let i = 1; i <= totalPages; i++) {
-    entries.push({
-      url:
-        i === 1
-          ? absoluteUrl('/blogs-and-projects/')
-          : absoluteUrl('/blogs-and-projects/page/' + i + '/'),
-      lastModified: new Date(),
-      changeFrequency: 'weekly',
-      priority: i === 1 ? 0.8 : 0.4,
-    })
-  }
+  // Blog index only. Pagination (/blogs-and-projects/page/N/), category
+  // archives, tag archives and author archives are deliberately NOT listed:
+  // Search Console (16 Nov 2026) showed ~60 of these thin listing URLs
+  // soaking up crawl attention while 15 real articles sat "Discovered – not
+  // indexed". Tag, author and pagination templates are noindex, follow;
+  // category archives stay indexable; the price-list ones are re-added below.
+  entries.push({
+    url: absoluteUrl('/blogs-and-projects/'),
+    lastModified: new Date(),
+    changeFrequency: 'weekly',
+    priority: 0.8,
+  })
 
+  // Category archives that act as money pages (price lists) stay listed.
+  // The rest (/blogs/, /projectsblog/, /quotation/, /pvc/) are thin post
+  // listings with no unique copy and remain out (decision 16 Nov 2026).
   for (const c of data.categories || []) {
-    if (!c.slug) continue
+    if (!c.slug || !MONEY_CATEGORY_SLUGS.has(c.slug)) continue
     entries.push({
       url: absoluteUrl('/' + c.slug + '/'),
       lastModified: when(c.updatedAt),
       changeFrequency: 'weekly',
-      priority: 0.6,
-    })
-  }
-
-  for (const t of data.tags || []) {
-    if (!t.slug) continue
-    entries.push({
-      url: absoluteUrl('/tag/' + t.slug + '/'),
-      lastModified: when(t.updatedAt),
-      changeFrequency: 'monthly',
-      // Low but present. These are thin pages — 54 tags across 39 posts — and
-      // consolidating them is worth doing, but AFTER the migration settles,
-      // not during it. Removing them now would be a second variable.
-      priority: 0.3,
-    })
-  }
-
-  for (const a of data.authors || []) {
-    if (!a.slug) continue
-    entries.push({
-      url: absoluteUrl('/author/' + a.slug + '/'),
-      lastModified: new Date(),
-      changeFrequency: 'monthly',
-      priority: 0.3,
+      priority: prio(c.slug, 0.8),
     })
   }
 
   // Note: /search/ is deliberately absent. It is noindex — search result
   // pages are the textbook case of low-value crawlable URLs.
 
-  return entries
+  // One entry per URL. A post and a page can share a slug (privacy-policy),
+  // and the Sanity page blogs-and-projects repeats the blog index entry.
+  const seen = new Set<string>()
+  return entries.filter((e) => (seen.has(e.url) ? false : (seen.add(e.url), true)))
 }
