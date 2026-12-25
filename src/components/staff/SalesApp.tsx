@@ -407,6 +407,19 @@ export default function SalesApp({ initialUser }: { initialUser: SafeStaffUser }
     if (prefillPi) lookupPi(prefillPi)
   }
 
+  // Lock background page scroll while the Record / Edit Sale popup is open (mobile Safari/Chrome).
+  useEffect(() => {
+    if (!editorOpen || typeof document === 'undefined') return
+    const prevBody = document.body.style.overflow
+    const prevHtml = document.documentElement.style.overflow
+    document.body.style.overflow = 'hidden'
+    document.documentElement.style.overflow = 'hidden'
+    return () => {
+      document.body.style.overflow = prevBody
+      document.documentElement.style.overflow = prevHtml
+    }
+  }, [editorOpen])
+
   // Open from /staff/sales/?fromPi=<invoice_number>
   useEffect(() => {
     if (typeof window === 'undefined') return
@@ -1062,9 +1075,13 @@ export default function SalesApp({ initialUser }: { initialUser: SafeStaffUser }
 
       {/* Record / Edit modal */}
       {editorOpen && (
-        <div className="fixed inset-0 z-50 bg-black/40 flex items-start sm:items-center justify-center p-2 sm:p-4 overflow-y-auto">
-          <form onSubmit={handleSave} className="bg-white rounded-xl max-w-4xl w-full p-4 sm:p-5 shadow-xl space-y-4 my-4">
-            <div className="flex items-start justify-between gap-2">
+        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-2 sm:p-4 overflow-hidden" data-modal="sales-editor">
+          <form
+            onSubmit={handleSave}
+            className="bg-white rounded-xl max-w-4xl w-full max-h-[calc(100dvh-1rem)] sm:max-h-[calc(100dvh-2rem)] shadow-xl flex flex-col overflow-hidden"
+          >
+            {/* Pinned header */}
+            <div className="shrink-0 flex items-center justify-between gap-2 border-b border-slate-200 px-4 py-3 sm:px-5">
               <h3 className="text-base font-bold text-slate-900">
                 {editing ? 'Edit Sale / Update Payment' : 'Record Sale'}
               </h3>
@@ -1073,6 +1090,12 @@ export default function SalesApp({ initialUser }: { initialUser: SafeStaffUser }
               </button>
             </div>
 
+            {/* Scrollable body */}
+            <div
+              className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5 space-y-4"
+              style={{ WebkitOverflowScrolling: 'touch' }}
+              data-modal-body="sales-editor"
+            >
             {editorError && (
               <div className="rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-xs text-red-700">{editorError}</div>
             )}
@@ -1452,8 +1475,10 @@ export default function SalesApp({ initialUser }: { initialUser: SafeStaffUser }
                 </button>
               )}
             </div>
+            </div>
 
-            <div className="flex justify-end gap-2">
+            {/* Pinned footer */}
+            <div className="shrink-0 border-t border-slate-200 bg-white px-4 py-3 sm:px-5 flex items-center justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setEditorOpen(false)}
@@ -1563,7 +1588,7 @@ export default function SalesApp({ initialUser }: { initialUser: SafeStaffUser }
       {/* Void modal */}
       {voiding && (
         <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl max-w-md w-full p-5 shadow-xl space-y-4">
+          <div className="bg-white rounded-xl max-w-md w-full p-5 shadow-xl max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain space-y-4">
             <h3 className="text-base font-bold text-slate-900">Void Sale Record</h3>
             <p className="text-xs text-slate-600">
               Voiding hides the line from totals but keeps it, with your reason, in the history. Admin can restore it.

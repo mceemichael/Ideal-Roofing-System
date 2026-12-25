@@ -195,6 +195,19 @@ export default function ReceiptsApp({ initialUser }: { initialUser: SafeStaffUse
     return () => clearTimeout(t)
   }, [load])
 
+  // Lock background page scroll while the New Receipt popup is open (mobile Safari/Chrome).
+  useEffect(() => {
+    if (!formOpen || typeof document === 'undefined') return
+    const prevBody = document.body.style.overflow
+    const prevHtml = document.documentElement.style.overflow
+    document.body.style.overflow = 'hidden'
+    document.documentElement.style.overflow = 'hidden'
+    return () => {
+      document.body.style.overflow = prevBody
+      document.documentElement.style.overflow = prevHtml
+    }
+  }, [formOpen])
+
   async function handleLogout() {
     await fetch('/api/staff/auth/logout/', { method: 'POST' }).catch(() => {})
     window.location.href = '/staff/login/'
@@ -805,9 +818,10 @@ export default function ReceiptsApp({ initialUser }: { initialUser: SafeStaffUse
 
       {/* New receipt modal */}
       {formOpen && form && (
-        <div className="fixed inset-0 z-50 bg-black/40 flex items-start justify-center overflow-y-auto p-3 sm:p-6">
-          <div className="bg-white rounded-xl shadow-xl w-full max-w-3xl my-4">
-            <div className="flex items-center justify-between px-5 py-3 border-b border-slate-200">
+        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-2 sm:p-4 overflow-hidden" data-modal="receipt-form">
+          <div className="bg-white rounded-xl shadow-xl w-full max-w-3xl max-h-[calc(100dvh-1rem)] sm:max-h-[calc(100dvh-2rem)] flex flex-col overflow-hidden">
+            {/* Pinned header */}
+            <div className="shrink-0 flex items-center justify-between gap-2 border-b border-slate-200 px-4 py-3 sm:px-5">
               <h2 className="font-bold text-slate-900">
                 {created ? 'Receipt #' + created.receipt_number + ' Created' : '+ New Receipt' + (nextNumber ? ' (next #' + nextNumber + ')' : '')}
               </h2>
@@ -815,7 +829,10 @@ export default function ReceiptsApp({ initialUser }: { initialUser: SafeStaffUse
             </div>
 
             {created ? (
-              <div className="p-5 space-y-4">
+              <div
+                className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-5 space-y-4"
+                style={{ WebkitOverflowScrolling: 'touch' }}
+              >
                 <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
                   Receipt <strong>#{created.receipt_number}</strong> for <strong>{created.customer_name}</strong> —{' '}
                   {naira(created.amount_paid_now)} ({created.payment_status}).
@@ -846,7 +863,13 @@ export default function ReceiptsApp({ initialUser }: { initialUser: SafeStaffUse
                 </div>
               </div>
             ) : (
-              <form onSubmit={handleSubmit} className="p-5 space-y-4">
+              <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
+                {/* Scrollable body */}
+                <div
+                  className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5 space-y-4"
+                  style={{ WebkitOverflowScrolling: 'touch' }}
+                  data-modal-body="receipt-form"
+                >
                 {formError && <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{formError}</div>}
 
                 {/* Pull from PI */}
@@ -1201,7 +1224,10 @@ export default function ReceiptsApp({ initialUser }: { initialUser: SafeStaffUse
                   </div>
                 )}
 
-                <div className="flex justify-end gap-2 pt-1">
+                </div>
+
+                {/* Pinned footer */}
+                <div className="shrink-0 border-t border-slate-200 bg-white px-4 py-3 sm:px-5 flex items-center justify-end gap-2">
                   <button type="button" onClick={() => setFormOpen(false)} className="rounded-lg border border-slate-300 hover:bg-slate-50 font-semibold px-4 py-2 text-sm">
                     Cancel
                   </button>
@@ -1218,7 +1244,7 @@ export default function ReceiptsApp({ initialUser }: { initialUser: SafeStaffUse
       {/* Void modal (Admin only) */}
       {voiding && (
         <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl shadow-xl w-full max-w-md p-5 space-y-3">
+          <div className="bg-white rounded-xl shadow-xl max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain w-full max-w-md p-5 space-y-3">
             <h2 className="font-bold text-slate-900">Void Receipt #{voiding.receipt_number}</h2>
             <p className="text-sm text-slate-600">
               {voiding.customer_name} — {naira(voiding.amount_paid_now)}. The QR verification page will show this receipt as voided.

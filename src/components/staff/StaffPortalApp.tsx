@@ -261,7 +261,7 @@ export default function StaffPortalApp({ initialUser }: Props) {
         <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
           <form
             onSubmit={handleChangePassword}
-            className="bg-white rounded-xl max-w-md w-full p-5 shadow-xl space-y-4"
+            className="bg-white rounded-xl max-w-md w-full p-5 shadow-xl max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain space-y-4"
           >
             <h3 className="text-base font-bold text-slate-900">Change Your Password</h3>
             {pwMsg && (

@@ -267,7 +267,7 @@ export default function UsersTab({ currentUser }: Props) {
 
       {resetUserId && (
         <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl max-w-md w-full p-5 shadow-xl space-y-4">
+          <div className="bg-white rounded-xl max-w-md w-full p-5 shadow-xl max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain space-y-4">
             <h3 className="text-base font-bold text-slate-900">Reset User Password</h3>
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1">

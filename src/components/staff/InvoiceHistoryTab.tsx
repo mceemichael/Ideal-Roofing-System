@@ -324,9 +324,10 @@ export default function InvoiceHistoryTab({
 
       {/* Internal Invoice Details Modal (not shown to customers) */}
       {detail && (
-        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl max-w-3xl w-full p-5 shadow-xl space-y-4 max-h-[90vh] overflow-y-auto">
-            <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-2 sm:p-4 overflow-hidden" data-modal="invoice-detail">
+          <div className="bg-white rounded-xl max-w-3xl w-full shadow-xl max-h-[calc(100dvh-1rem)] sm:max-h-[calc(100dvh-2rem)] flex flex-col overflow-hidden">
+            {/* Pinned header */}
+            <div className="shrink-0 flex flex-wrap items-start justify-between gap-2 border-b border-slate-200 px-4 py-3 sm:px-5">
               <div>
                 <h3 className="text-base font-bold text-slate-900">
                   Invoice #{detail.invoice.invoice_number}{' '}
@@ -345,6 +346,12 @@ export default function InvoiceHistoryTab({
               </span>
             </div>
 
+            {/* Scrollable body */}
+            <div
+              className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5 space-y-4"
+              style={{ WebkitOverflowScrolling: 'touch' }}
+              data-modal-body="invoice-detail"
+            >
             {detail.items.some((it) => isNegotiatedRate(it)) && (
               <div className="rounded-lg bg-amber-50 border border-amber-300 px-3 py-2 text-xs text-amber-900">
                 This invoice has negotiated (haggled) item rates, highlighted below.
@@ -451,7 +458,10 @@ export default function InvoiceHistoryTab({
               </div>
             )}
 
-            <div className="flex justify-end gap-2">
+            </div>
+
+            {/* Pinned footer */}
+            <div className="shrink-0 border-t border-slate-200 bg-white px-4 py-3 sm:px-5 flex flex-wrap items-center justify-end gap-2">
               {detail.invoice.status !== 'void' && (
                 <Link
                   href={'/staff/sales/?fromPi=' + encodeURIComponent(String(detail.invoice.invoice_number))}
@@ -488,7 +498,7 @@ export default function InvoiceHistoryTab({
       {/* Void Confirmation Modal */}
       {voidingId && (
         <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl max-w-md w-full p-5 shadow-xl space-y-4">
+          <div className="bg-white rounded-xl max-w-md w-full p-5 shadow-xl max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain space-y-4">
             <h3 className="text-base font-bold text-slate-900">Void Proforma Invoice</h3>
             <p className="text-xs text-slate-600">
               Voiding keeps the invoice in the audit log and never reuses its sequential number.
