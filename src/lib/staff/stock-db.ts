@@ -32,9 +32,9 @@ export async function loadStockBook(db: D1Database) {
     // are already represented by the reconciled warehouse ledger above, so they are not deducted twice.
     db
       .prepare(
-        `SELECT id, category, sale_date, pi_number, customer_name, product_or_item, colour, grade, source, qty, is_voided
+        `SELECT id, category, sale_date, pi_number, customer_name, product_or_item, colour, grade, source, supplied, qty, is_voided
          FROM sales_records
-         WHERE is_voided = 0 AND import_source IS NULL AND category IN ('stone', 'gutter', 'aluzinc')`
+         WHERE is_voided = 0 AND (supplied IS NULL OR supplied = 'Yes') AND import_source IS NULL AND category IN ('stone', 'gutter', 'aluzinc')`
       )
       .all<StockSaleRow>(),
   ])

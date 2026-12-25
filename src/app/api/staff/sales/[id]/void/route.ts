@@ -1,6 +1,13 @@
 import { NextRequest } from 'next/server'
 import { requireAdminAuth, staffJson } from '@/lib/staff/auth'
-import { auditStatement, withPaymentState, type SalesRecordRow } from '@/lib/staff/sales-records'
+import {
+  auditStatement,
+  duplicateSaleError,
+  hasActiveSaleDuplicate,
+  withPaymentState,
+  type PiLineCandidate,
+  type SalesRecordRow,
+} from '@/lib/staff/sales-records'
 
 export const dynamic = 'force-dynamic'
 
@@ -26,6 +33,28 @@ export async function POST(
 
     if (restore) {
       if (!existing.is_voided) return staffJson({ error: 'Sale record is not voided' }, 409)
+
+      // Block restoring if an active sale already exists for the same PI + line item
+      if (existing.pi_number && existing.product_or_item) {
+        const { results: activeSales } = await auth.db
+          .prepare(
+            `SELECT id, pi_number, product_or_item, colour, grade, is_voided
+             FROM sales_records
+             WHERE is_voided = 0 AND id <> ? AND pi_number IS NOT NULL AND TRIM(pi_number) <> ''`
+          )
+          .bind(id)
+          .all<PiLineCandidate>()
+        if (hasActiveSaleDuplicate(existing, activeSales ?? [], id)) {
+          const err = duplicateSaleError(
+            existing.pi_number,
+            existing.product_or_item,
+            existing.colour,
+            existing.grade
+          )
+          return staffJson({ error: err.message, code: err.code }, err.status)
+        }
+      }
+
       await auth.db.batch([
         auth.db
           .prepare(

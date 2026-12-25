@@ -24,6 +24,7 @@ export default function DepositsTab({ refreshKey }: Props) {
   const [totalCost, setTotalCost] = useState('')
   const [amountPaid, setAmountPaid] = useState('')
   const [deliveryStatus, setDeliveryStatus] = useState<'Not Delivered' | 'Delivered'>('Not Delivered')
+  const [productOrItem, setProductOrItem] = useState('')
   const [notes, setNotes] = useState('')
   const [saving, setSaving] = useState(false)
 
@@ -95,6 +96,7 @@ export default function DepositsTab({ refreshKey }: Props) {
           totalCost: Number(totalCost) || 0,
           amountPaid: Number(amountPaid) || 0,
           deliveryStatus,
+          productOrItem: productOrItem.trim() || null,
           notes,
         }),
       })
@@ -110,6 +112,7 @@ export default function DepositsTab({ refreshKey }: Props) {
       setTotalCost('')
       setAmountPaid('')
       setDeliveryStatus('Not Delivered')
+      setProductOrItem('')
       setNotes('')
       setSaving(false)
       load()
@@ -234,7 +237,17 @@ export default function DepositsTab({ refreshKey }: Props) {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+        <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+          <div>
+            <label className="block text-xs font-medium text-slate-600 mb-1">Item / Product (optional)</label>
+            <input
+              type="text"
+              value={productOrItem}
+              onChange={(e) => setProductOrItem(e.target.value)}
+              placeholder="e.g. Milano, Gutter"
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            />
+          </div>
           <div>
             <label className="block text-xs font-medium text-slate-600 mb-1">Delivery Status</label>
             <select
@@ -344,7 +357,23 @@ export default function DepositsTab({ refreshKey }: Props) {
                             E-Receipt
                           </span>
                         )}
+                        {dep.source !== 'receipt' && dep.supply_status === 'Supplied' && (
+                          <span className="ml-2 inline-block rounded-full bg-emerald-100 text-emerald-800 px-2 py-0.5 text-[10px] font-semibold uppercase align-middle">
+                            Supplied
+                          </span>
+                        )}
+                        {dep.source !== 'receipt' && dep.supply_status !== 'Supplied' && (
+                          <span className="ml-2 inline-block rounded-full bg-amber-100 text-amber-800 px-2 py-0.5 text-[10px] font-semibold uppercase align-middle">
+                            Pending Supply
+                          </span>
+                        )}
                       </div>
+                      {dep.product_or_item && !isEditing && (
+                        <div className="text-xs font-medium text-slate-700">
+                          {[dep.product_or_item, dep.colour, dep.grade].filter(Boolean).join(' · ')}
+                          {dep.qty ? ` × ${dep.qty}` : ''}
+                        </div>
+                      )}
                       {dep.notes && !isEditing && (
                         <div className="text-xs text-slate-500">{dep.notes}</div>
                       )}
@@ -417,7 +446,15 @@ export default function DepositsTab({ refreshKey }: Props) {
                           </button>
                         </div>
                       ) : (
-                        <div className="space-x-1">
+                        <div className="flex flex-wrap justify-end gap-1">
+                          {dep.source !== 'receipt' && dep.supply_status !== 'Supplied' && (
+                            <a
+                              href={'/staff/sales/?fromDeposit=' + encodeURIComponent(dep.id)}
+                              className="inline-block rounded bg-[#004aad] text-white hover:bg-[#003b8a] text-xs font-semibold px-2.5 py-1"
+                            >
+                              Mark Supplied → Record Sale
+                            </a>
+                          )}
                           {dep.amount_paid > 0 && (
                             <a
                               href={'/staff/receipts/?fromDeposit=' + encodeURIComponent(dep.id)}

@@ -3,11 +3,16 @@ import { requireStaffAuth, staffJson } from '@/lib/staff/auth'
 import { todayIsoDate } from '@/lib/staff/constants'
 import {
   SalesInputError,
+  SalesRuleError,
   auditStatement,
   diffSale,
+  duplicateSaleError,
+  hasActiveSaleDuplicate,
   normalizeSaleInput,
   resolveInvoiceLink,
+  validateSuppliedAndSource,
   withPaymentState,
+  type PiLineCandidate,
   type SalesRecordRow,
 } from '@/lib/staff/sales-records'
 
@@ -56,12 +61,56 @@ export async function PATCH(
     }
 
     const body = (await req.json()) as Record<string, unknown>
+    const hasKey = (k: string) => Object.prototype.hasOwnProperty.call(body, k) && body[k] !== undefined
+
+    const suppliedRaw = hasKey('supplied') ? body.supplied : (existing.supplied ?? 'Yes')
+    const sourceRaw = hasKey('source') ? body.source : existing.source
+
+    let supplyCheck: { supplied: 'Yes' | 'No'; source: 'From store' | 'Bought in' | null }
+    try {
+      supplyCheck = validateSuppliedAndSource(suppliedRaw, sourceRaw)
+    } catch (err) {
+      if (err instanceof SalesRuleError) {
+        return staffJson({ error: err.message, code: err.code }, err.status)
+      }
+      return staffJson({ error: 'Invalid supply information' }, 400)
+    }
+
+    if (supplyCheck.supplied === 'No') {
+      return staffJson(
+        {
+          error:
+            'ERR_SUPPLIED_REQUIRED: An already-recorded sale cannot be changed to Not supplied. Void this sale and log it as a Deposit instead.',
+          code: 'ERR_SUPPLIED_REQUIRED',
+        },
+        400
+      )
+    }
+
     let n
     try {
       n = normalizeSaleInput(body, existing, { today: todayIsoDate(), soldBy: auth.user.displayName })
     } catch (err) {
       const msg = err instanceof SalesInputError ? err.message : 'Invalid sale record'
       return staffJson({ error: msg }, 400)
+    }
+    n.supplied = supplyCheck.supplied
+    n.source = supplyCheck.source
+
+    // Check for duplicate active sale on the same PI + line item (excluding this record)
+    if (n.pi_number && n.product_or_item) {
+      const { results: activeSales } = await auth.db
+        .prepare(
+          `SELECT id, pi_number, product_or_item, colour, grade, is_voided
+           FROM sales_records
+           WHERE is_voided = 0 AND id <> ? AND pi_number IS NOT NULL AND TRIM(pi_number) <> ''`
+        )
+        .bind(id)
+        .all<PiLineCandidate>()
+      if (hasActiveSaleDuplicate(n, activeSales ?? [], id)) {
+        const err = duplicateSaleError(n.pi_number, n.product_or_item, n.colour, n.grade)
+        return staffJson({ error: err.message, code: err.code }, err.status)
+      }
     }
 
     const piChanged = n.pi_number !== existing.pi_number
@@ -83,7 +132,7 @@ export async function PATCH(
         .prepare(
           `UPDATE sales_records SET
              category = ?, sale_date = ?, pi_number = ?, invoice_id = ?, customer_name = ?, customer_phone = ?,
-             supplier = ?, product_or_item = ?, colour = ?, grade = ?, source = ?, qty = ?, list_price = ?,
+             supplier = ?, product_or_item = ?, colour = ?, grade = ?, source = ?, supplied = ?, qty = ?, list_price = ?,
              discount = ?, unit_price = ?, amount = ?, amount_paid = ?, balance = ?, paid_by = ?, status = ?,
              sold_by = ?, note = ?, updated_by_user_id = ?, updated_by_username = ?, updated_at = datetime('now')
            WHERE id = ?`
@@ -100,6 +149,7 @@ export async function PATCH(
           n.colour,
           n.grade,
           n.source,
+          n.supplied,
           n.qty,
           n.list_price,
           n.discount,

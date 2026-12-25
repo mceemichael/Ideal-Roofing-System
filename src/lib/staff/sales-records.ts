@@ -43,3 +43,24 @@ export function auditStatement(
     )
     .bind(crypto.randomUUID(), saleId, action, actor, changes === undefined ? null : JSON.stringify(changes))
 }
+
+export {
+  SalesRuleError,
+  buildPiLineKey,
+  duplicateDepositError,
+  duplicateSaleError,
+  findBatchDuplicate,
+  findMatchingPendingDeposit,
+  formatLineItemLabel,
+  hasActiveDepositDuplicate,
+  hasActiveSaleDuplicate,
+  normalizeLineItemKey,
+  normalizePiKey,
+  normalizeSupplied,
+  normalizeValidSource,
+  validateSuppliedAndSource,
+  type PiLineCandidate,
+  type SalesRuleErrorCode,
+  type SuppliedFlag,
+  type ValidSaleSource,
+} from './sales-supplied-dedupe'

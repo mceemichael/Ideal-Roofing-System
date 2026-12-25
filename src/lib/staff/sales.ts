@@ -514,6 +514,7 @@ export interface SalesRecordRow {
   colour: string | null
   grade: string | null
   source: string | null
+  supplied?: string | null
   qty: number | null
   list_price: number | null
   discount: number
@@ -556,6 +557,7 @@ export const SALES_EDITABLE_FIELDS = [
   'colour',
   'grade',
   'source',
+  'supplied',
   'qty',
   'list_price',
   'discount',
@@ -612,6 +614,7 @@ export interface NormalizedSale {
   colour: string | null
   grade: string | null
   source: string | null
+  supplied: string | null
   qty: number | null
   list_price: number | null
   discount: number
@@ -744,7 +747,8 @@ export function normalizeSaleInput(
     product_or_item: product,
     colour,
     grade,
-    source: category === 'aluminium' ? null : textOrNull(pick('source'), 50),
+    source: textOrNull(pick('source'), 50),
+    supplied: textOrNull(pick('supplied'), 10) ?? (existing?.supplied ?? null),
     qty,
     list_price: listPrice,
     discount,

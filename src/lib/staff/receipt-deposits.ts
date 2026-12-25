@@ -41,7 +41,7 @@ export function receiptDepositNote(r: Pick<ReceiptForDeposit, 'receipt_number' |
 
 /** SQL condition: deposit rows that count toward a PI's paid total. */
 export const COUNTED_DEPOSIT_SQL =
-  "(d2.receipt_id IS NULL OR EXISTS (SELECT 1 FROM receipts rx WHERE rx.id = d2.receipt_id AND rx.is_voided = 0))"
+  "(COALESCE(d2.source, 'manual') <> 'sale_pending_supply' AND (d2.receipt_id IS NULL OR EXISTS (SELECT 1 FROM receipts rx WHERE rx.id = d2.receipt_id AND rx.is_voided = 0)))"
 
 export async function recalcInvoiceDepositBalances(db: D1Database, invoiceId: string | null): Promise<void> {
   if (!invoiceId) return
@@ -53,7 +53,7 @@ export async function recalcInvoiceDepositBalances(db: D1Database, invoiceId: st
          WHERE d2.invoice_id = deposits.invoice_id AND ${COUNTED_DEPOSIT_SQL}
        ), 0)),
        updated_at = datetime('now')
-       WHERE invoice_id = ?`
+       WHERE invoice_id = ? AND COALESCE(source, 'manual') <> 'sale_pending_supply'`
     )
     .bind(invoiceId)
     .run()

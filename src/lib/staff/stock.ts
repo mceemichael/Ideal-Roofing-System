@@ -111,6 +111,7 @@ export interface StockSaleRow {
   colour: string | null
   grade: string | null
   source: string | null
+  supplied?: string | null
   qty: number | null
   is_voided: number
   /** 'warehouse' = reconciled warehouse workbook ledger; 'portal' = recorded in the staff portal */
@@ -184,6 +185,11 @@ export function isFromStore(source: unknown): boolean {
   return normText(source) === 'from store'
 }
 
+export function isSuppliedSale(supplied: unknown): boolean {
+  const s = normText(supplied)
+  return s === '' || s === 'yes'
+}
+
 function num(v: unknown): number {
   const n = typeof v === 'number' ? v : Number(v)
   return Number.isFinite(n) ? n : 0
@@ -237,7 +243,7 @@ export function computeStoneInventory(
 ): StoneStockLine[] {
   const receipts = stockIn.filter((r) => !r.is_voided)
   const sold = sales.filter(
-    (s) => !s.is_voided && s.category === 'stone' && isFromStore(s.source)
+    (s) => !s.is_voided && isSuppliedSale(s.supplied) && s.category === 'stone' && isFromStore(s.source)
   )
   return inventory.map((row) => {
     const key = stoneKey(row.product, row.colour, row.grade)
@@ -334,7 +340,7 @@ export function crossCategoryGutterSales(
   const aluzincProducts = new Set((own.aluzinc ?? []).map((r) => normText(r.product)))
   const out: StockSaleRow[] = []
   for (const s of sales) {
-    if (s.is_voided || !isFromStore(s.source) || s.category === 'gutter') continue
+    if (s.is_voided || !isSuppliedSale(s.supplied) || !isFromStore(s.source) || s.category === 'gutter') continue
     if (s.category !== 'stone' && s.category !== 'aluzinc' && s.category !== 'aluminium') continue
     const ownName = normText(s.product_or_item)
     if (s.category === 'stone' && stoneProducts.has(ownName)) continue
@@ -355,7 +361,7 @@ export function computeGutterInventory(
 ): GutterStockLine[] {
   const receipts = stockIn.filter((r) => !r.is_voided)
   const sold = [
-    ...sales.filter((s) => !s.is_voided && s.category === 'gutter' && isFromStore(s.source)),
+    ...sales.filter((s) => !s.is_voided && isSuppliedSale(s.supplied) && s.category === 'gutter' && isFromStore(s.source)),
     ...crossCategoryGutterSales(inventory, sales, own),
   ]
   return inventory.map((row) => {
@@ -429,7 +435,7 @@ export function findUnmatchedSales(
   const crossIds = new Set(crossCategoryGutterSales(gutter, sales, { stone, aluzinc }))
   const out: UnmatchedSale[] = []
   for (const s of sales) {
-    if (s.is_voided || !isFromStore(s.source)) continue
+    if (s.is_voided || !isSuppliedSale(s.supplied) || !isFromStore(s.source)) continue
     if (s.category !== 'stone' && s.category !== 'gutter' && s.category !== 'aluzinc') continue
     const date = isoDate(s.sale_date)
     let reason: string | null = null

@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import Link from 'next/link'
 import { COMPANY, formatDisplayDate } from '@/lib/staff/constants'
-import type { SafeStaffUser } from '@/lib/staff/db'
+import type { DepositRow, SafeStaffUser } from '@/lib/staff/db'
+import { ERR_SOURCE_REQUIRED_MSG, ERR_SUPPLIED_REQUIRED_MSG } from '@/lib/staff/sales-supplied-dedupe'
 import {
   SALES_LISTS,
   computeSaleFigures,
@@ -29,6 +30,7 @@ interface Sale {
   colour: string | null
   grade: string | null
   source: string | null
+  supplied?: string | null
   qty: number | null
   list_price: number | null
   discount: number
@@ -199,6 +201,7 @@ interface LineForm {
   product: string
   colour: string
   grade: string
+  supplied: '' | 'Yes' | 'No'
   source: string
   supplier: string
   qty: string
@@ -238,6 +241,7 @@ function blankLine(category: SalesCategory): LineForm {
     product: category === 'aluzinc' ? ALU_ZINC_PRODUCT : '',
     colour: category === 'stone' || category === 'aluzinc' ? 'Black' : category === 'aluminium' ? 'T/Black' : '',
     grade: category === 'aluzinc' ? ALU_ZINC_GAUGE : '',
+    supplied: '',
     source: '',
     supplier: '',
     qty: '',
@@ -304,6 +308,7 @@ export default function SalesApp({ initialUser }: { initialUser: SafeStaffUser }
   // record / edit modal
   const [editorOpen, setEditorOpen] = useState(false)
   const [editing, setEditing] = useState<Sale | null>(null)
+  const [fromDepositId, setFromDepositId] = useState<string | null>(null)
   const [header, setHeader] = useState<HeaderForm>({
     category: 'stone',
     saleDate: todayLagos(),
@@ -389,6 +394,7 @@ export default function SalesApp({ initialUser }: { initialUser: SafeStaffUser }
 
   function openNew(category: SalesCategory, prefillPi?: string) {
     setEditing(null)
+    setFromDepositId(null)
     setEditorError(null)
     setHeader({
       category,
@@ -420,11 +426,65 @@ export default function SalesApp({ initialUser }: { initialUser: SafeStaffUser }
     }
   }, [editorOpen])
 
-  // Open from /staff/sales/?fromPi=<invoice_number>
+  // Open from /staff/sales/?fromPi=<invoice_number> or /staff/sales/?fromDeposit=<deposit_id>
   useEffect(() => {
     if (typeof window === 'undefined') return
     const sp = new URLSearchParams(window.location.search)
     const fromPi = (sp.get('fromPi') || '').trim()
+    const fromDeposit = (sp.get('fromDeposit') || '').trim()
+    if (fromDeposit) {
+      window.history.replaceState(null, '', window.location.pathname)
+      ;(async () => {
+        try {
+          const res = await fetch('/api/staff/deposits/' + encodeURIComponent(fromDeposit) + '/', { cache: 'no-store' })
+          const json = (await res.json()) as { deposit?: DepositRow; error?: string }
+          if (!res.ok || !json.deposit) {
+            setError(json.error || 'Could not load deposit to mark supplied')
+            return
+          }
+          const d = json.deposit
+          const cat: SalesCategory =
+            d.sale_category === 'stone' || d.sale_category === 'aluminium' || d.sale_category === 'gutter' || d.sale_category === 'aluzinc'
+              ? d.sale_category
+              : 'stone'
+          setEditing(null)
+          setFromDepositId(d.id)
+          setEditorError(null)
+          setHeader({
+            category: cat,
+            saleDate: todayLagos(),
+            piNumber: d.invoice_number_text && d.invoice_number_text !== 'N/A' ? d.invoice_number_text : '',
+            invoiceId: d.invoice_id || null,
+            customerName: d.client_name || '',
+            customerPhone: d.customer_phone || '',
+            soldBy: d.sold_by || user.displayName,
+          })
+          const prefillLine: LineForm = {
+            ...blankLine(cat),
+            product: d.product_or_item || '',
+            colour: d.colour || '',
+            grade: d.grade || '',
+            supplied: 'Yes',
+            source: '',
+            qty: d.qty !== null && d.qty !== undefined ? String(d.qty) : '',
+            listPrice: d.unit_price !== null && d.unit_price !== undefined ? String(d.unit_price) : '',
+            listPriceTouched: d.unit_price !== null && d.unit_price !== undefined,
+            amount: d.total_cost ? String(d.total_cost) : '',
+            amountManual: !d.qty && Boolean(d.total_cost),
+            amountPaid: d.amount_paid ? String(d.amount_paid) : '',
+            note: d.notes || '',
+          }
+          setLines([prefillLine])
+          setPiResults(null)
+          setPiExisting(0)
+          setPiQuery(d.invoice_number_text && d.invoice_number_text !== 'N/A' ? d.invoice_number_text : '')
+          setEditorOpen(true)
+        } catch {
+          setError('Network error loading deposit')
+        }
+      })()
+      return
+    }
     if (fromPi) {
       openNew('stone', fromPi)
       window.history.replaceState(null, '', window.location.pathname)
@@ -434,6 +494,7 @@ export default function SalesApp({ initialUser }: { initialUser: SafeStaffUser }
 
   function openEdit(sale: Sale) {
     setEditing(sale)
+    setFromDepositId(null)
     setEditorError(null)
     setHeader({
       category: sale.category,
@@ -460,6 +521,7 @@ export default function SalesApp({ initialUser }: { initialUser: SafeStaffUser }
         product: sale.product_or_item || '',
         colour: sale.colour || '',
         grade: sale.grade || '',
+        supplied: sale.supplied === 'No' ? 'No' : 'Yes',
         source: sale.source || '',
         supplier: sale.supplier || '',
         qty: numText(sale.qty),
@@ -581,8 +643,23 @@ export default function SalesApp({ initialUser }: { initialUser: SafeStaffUser }
 
   async function handleSave(e: FormEvent) {
     e.preventDefault()
-    setSaving(true)
     setEditorError(null)
+
+    // Client-side validation for Supplied and Source on every line
+    for (let i = 0; i < lines.length; i++) {
+      const l = lines[i]
+      const prefix = lines.length > 1 ? `Line #${i + 1}: ` : ''
+      if (l.supplied !== 'Yes' && l.supplied !== 'No') {
+        setEditorError(prefix + ERR_SUPPLIED_REQUIRED_MSG)
+        return
+      }
+      if (l.supplied === 'Yes' && l.source !== 'From store' && l.source !== 'Bought in') {
+        setEditorError(prefix + ERR_SOURCE_REQUIRED_MSG)
+        return
+      }
+    }
+
+    setSaving(true)
     try {
       const payloadLines = lines.map((l) => {
         const f = lineFigures(l)
@@ -599,7 +676,8 @@ export default function SalesApp({ initialUser }: { initialUser: SafeStaffUser }
           product_or_item: l.product,
           colour: l.colour,
           grade: l.grade,
-          source: l.source,
+          supplied: l.supplied,
+          source: l.supplied === 'Yes' ? l.source : '',
           qty: toNum(l.qty),
           list_price: toNum(l.listPrice),
           discount: toNum(l.discount) ?? 0,
@@ -624,25 +702,48 @@ export default function SalesApp({ initialUser }: { initialUser: SafeStaffUser }
         res = await fetch('/api/staff/sales/', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ sales: payloadLines }),
+          body: JSON.stringify({
+            sales: payloadLines,
+            ...(fromDepositId ? { fromDepositId } : {}),
+          }),
         })
       }
-      const json = (await res.json()) as { error?: string; sales?: Sale[]; unchanged?: boolean }
+      const json = (await res.json()) as {
+        error?: string
+        sales?: Sale[]
+        deposits?: DepositRow[]
+        linkedDepositIds?: string[]
+        unchanged?: boolean
+      }
       if (!res.ok) {
         setEditorError(json.error || 'Could not save sale')
         return
       }
       setEditorOpen(false)
-      setNotice(
-        editing
-          ? json.unchanged
-            ? 'No changes to save.'
-            : 'Sale record updated.'
-          : payloadLines.length > 1
-            ? payloadLines.length + ' sale lines recorded.'
-            : 'Sale recorded.'
-      )
-      if (!editing && header.category !== tab && tab !== 'all') setTab(header.category)
+      setFromDepositId(null)
+      if (editing) {
+        setNotice(json.unchanged ? 'No changes to save.' : 'Sale record updated.')
+      } else {
+        const sCount = json.sales?.length ?? 0
+        const dCount = json.deposits?.length ?? 0
+        const linkedCount = json.linkedDepositIds?.length ?? 0
+        if (sCount > 0 && dCount > 0) {
+          setNotice(
+            `${sCount} supplied line${sCount === 1 ? '' : 's'} saved to Sales and ${dCount} unsupplied line${dCount === 1 ? '' : 's'} logged to Deposits only.`
+          )
+        } else if (dCount > 0) {
+          setNotice(
+            `${dCount} unsupplied line${dCount === 1 ? '' : 's'} logged to Deposits only (no warehouse stock deducted).`
+          )
+        } else if (linkedCount > 0) {
+          setNotice(
+            `${sCount > 1 ? sCount + ' sale lines recorded' : 'Sale recorded'} and ${linkedCount} pending deposit${linkedCount === 1 ? '' : 's'} marked Supplied.`
+          )
+        } else {
+          setNotice(sCount > 1 ? sCount + ' sale lines recorded.' : 'Sale recorded.')
+        }
+      }
+      if (!editing && (json.sales?.length ?? 0) > 0 && header.category !== tab && tab !== 'all') setTab(header.category)
       else load()
     } catch {
       setEditorError('Network error saving sale')
@@ -938,7 +1039,8 @@ export default function SalesApp({ initialUser }: { initialUser: SafeStaffUser }
                 <th className="text-left p-2 border-b">{activeCat === 'gutter' ? 'Item' : 'Product'}</th>
                 <th className="text-left p-2 border-b">Colour</th>
                 {activeCat !== 'gutter' && <th className="text-left p-2 border-b">Grade</th>}
-                {activeCat !== 'aluminium' && <th className="text-left p-2 border-b">Source</th>}
+                <th className="text-center p-2 border-b">Supplied</th>
+                <th className="text-left p-2 border-b">Source</th>
                 <th className="text-right p-2 border-b">Qty</th>
                 <th className="text-right p-2 border-b">List Price</th>
                 <th className="text-right p-2 border-b">Discount</th>
@@ -982,7 +1084,18 @@ export default function SalesApp({ initialUser }: { initialUser: SafeStaffUser }
                       <td className="p-2">{s.product_or_item || '—'}</td>
                       <td className="p-2">{s.colour || ''}</td>
                       {activeCat !== 'gutter' && <td className="p-2 whitespace-nowrap">{s.grade || ''}</td>}
-                      {activeCat !== 'aluminium' && <td className="p-2 whitespace-nowrap">{s.source || ''}</td>}
+                      <td className="p-2 text-center whitespace-nowrap">
+                        {s.supplied === 'No' ? (
+                          <span className="inline-block rounded-full bg-amber-100 text-amber-800 px-2 py-0.5 text-[11px] font-semibold">
+                            No
+                          </span>
+                        ) : (
+                          <span className="inline-block rounded-full bg-emerald-100 text-emerald-800 px-2 py-0.5 text-[11px] font-semibold">
+                            Supplied
+                          </span>
+                        )}
+                      </td>
+                      <td className="p-2 whitespace-nowrap">{s.source || '—'}</td>
                       <td className="p-2 text-right tabular-nums">{numText(s.qty) || '—'}</td>
                       <td className="p-2 text-right tabular-nums">{naira(s.list_price)}</td>
                       <td className="p-2 text-right tabular-nums">{s.discount ? naira(s.discount) : ''}</td>
@@ -1298,26 +1411,60 @@ export default function SalesApp({ initialUser }: { initialUser: SafeStaffUser }
                           />
                         </div>
                       )}
-                      {cat !== 'aluminium' && (
-                        <div>
-                          <label className="block text-xs font-medium text-slate-700 mb-1">Source</label>
-                          <select
-                            value={l.source}
-                            onChange={(e) => updateLine(l.key, { source: e.target.value })}
-                            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
-                          >
-                            <option value="">—</option>
-                            {SALES_LISTS.SourceList.map((s) => (
-                              <option key={s} value={s}>
-                                {s}
-                              </option>
-                            ))}
-                            {l.source && !(SALES_LISTS.SourceList as readonly string[]).includes(l.source) && (
-                              <option value={l.source}>{l.source}</option>
-                            )}
-                          </select>
-                        </div>
-                      )}
+                      <div>
+                        <label className="block text-xs font-medium text-slate-700 mb-1">Supplied? *</label>
+                        <select
+                          value={l.supplied}
+                          disabled={Boolean(editing)}
+                          onChange={(e) => {
+                            const val = e.target.value as '' | 'Yes' | 'No'
+                            updateLine(l.key, { supplied: val, ...(val === 'No' ? { source: '' } : {}) })
+                          }}
+                          className={
+                            'w-full rounded-lg border px-3 py-2 text-sm bg-white ' +
+                            (!l.supplied ? 'border-amber-400' : 'border-slate-300')
+                          }
+                        >
+                          <option value="">— Select —</option>
+                          <option value="Yes">Yes — Supplied</option>
+                          {!editing && <option value="No">No — Not yet supplied (Deposit only)</option>}
+                        </select>
+                        {l.supplied === 'No' && (
+                          <div className="text-[11px] text-amber-700 mt-0.5">
+                            Logs to Deposits only (no stock deducted).
+                          </div>
+                        )}
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-slate-700 mb-1">
+                          Source {l.supplied === 'Yes' ? '*' : ''}
+                        </label>
+                        <select
+                          value={l.supplied === 'No' ? '' : l.source}
+                          disabled={l.supplied === 'No'}
+                          onChange={(e) => updateLine(l.key, { source: e.target.value })}
+                          className={
+                            'w-full rounded-lg border px-3 py-2 text-sm ' +
+                            (l.supplied === 'No'
+                              ? 'border-slate-200 bg-slate-100 text-slate-400'
+                              : l.supplied === 'Yes' && !l.source
+                                ? 'border-amber-400 bg-white'
+                                : 'border-slate-300 bg-white')
+                          }
+                        >
+                          <option value="">
+                            {l.supplied === 'No' ? 'Deposit only (not supplied)' : '— Select source —'}
+                          </option>
+                          {SALES_LISTS.SourceList.map((s) => (
+                            <option key={s} value={s}>
+                              {s}
+                            </option>
+                          ))}
+                          {l.source && !(SALES_LISTS.SourceList as readonly string[]).includes(l.source) && (
+                            <option value={l.source}>{l.source}</option>
+                          )}
+                        </select>
+                      </div>
                       <div>
                         <label className="block text-xs font-medium text-slate-700 mb-1">Qty</label>
                         <input

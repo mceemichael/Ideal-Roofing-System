@@ -103,6 +103,17 @@ export interface DepositRow {
   /** Set when this deposit row mirrors an e-receipt recorded against the PI. */
   receipt_id?: string | null
   source?: string | null
+  /** Set when this deposit row came from an unsupplied sale line or carries line-item detail. */
+  sale_category?: string | null
+  product_or_item?: string | null
+  colour?: string | null
+  grade?: string | null
+  qty?: number | null
+  unit_price?: number | null
+  customer_phone?: string | null
+  sold_by?: string | null
+  supply_status?: 'Pending' | 'Supplied' | string | null
+  linked_sale_id?: string | null
 }
 
 export async function getStaffDb(): Promise<D1Database> {
