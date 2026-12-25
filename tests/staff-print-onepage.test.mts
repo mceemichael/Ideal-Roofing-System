@@ -79,7 +79,8 @@ for (const [name, src] of [
 ] as const) {
   test(name + ' print view wires the one-page auto-fit', () => {
     assert.match(src, /useOnePagePrint/)
-    assert.match(src, /onClick=\{printNow\}/)
+    // Print button sets the PDF file name, then calls printNow (which fits one page and prints)
+    assert.match(src, /applyPdfFilenameTitle\(pdfTitle\)\s*\n\s*printNow\(\)/)
     assert.match(src, /className="print-fit-wrapper/)
     assert.match(src, /ref=\{wrapperRef\}/)
     assert.match(src, /ref=\{sheetRef\}/)

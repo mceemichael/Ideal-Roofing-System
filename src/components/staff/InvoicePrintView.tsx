@@ -2,6 +2,8 @@
 
 import Link from 'next/link'
 import { useOnePagePrint } from '@/components/staff/useOnePagePrint'
+import { applyPdfFilenameTitle, usePdfFilenameTitle } from '@/components/staff/usePdfFilenameTitle'
+import { buildInvoicePdfTitle } from '@/lib/staff/pdf-filename'
 import {
   BANK_ACCOUNTS,
   COMPANY,
@@ -31,6 +33,9 @@ export default function InvoicePrintView({
   qrSvg = null,
 }: Props) {
   const { wrapperRef, sheetRef, printNow } = useOnePagePrint<HTMLDivElement, HTMLElement>()
+  // Suggested PDF file name, e.g. Ms Modupe_PI_Milano_38003
+  const pdfTitle = buildInvoicePdfTitle({ ...invoice, items })
+  usePdfFilenameTitle(pdfTitle)
   const paymentTerms = getPaymentTerms(category?.turnaround_hours ?? 12)
   const customerLocationLine = [invoice.customer_location, invoice.customer_state]
     .filter(Boolean)
@@ -53,7 +58,10 @@ export default function InvoicePrintView({
         </div>
         <button
           type="button"
-          onClick={printNow}
+          onClick={() => {
+            applyPdfFilenameTitle(pdfTitle)
+            printNow()
+          }}
           className="rounded-md bg-[#004aad] hover:bg-[#003b8a] text-white font-semibold text-sm px-4 py-2 shadow-sm"
         >
           Print / Save as PDF

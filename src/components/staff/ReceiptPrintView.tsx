@@ -2,6 +2,8 @@
 
 import Link from 'next/link'
 import { useOnePagePrint } from '@/components/staff/useOnePagePrint'
+import { applyPdfFilenameTitle, usePdfFilenameTitle } from '@/components/staff/usePdfFilenameTitle'
+import { buildReceiptPdfTitle, type ReceiptLinkedInvoice } from '@/lib/staff/pdf-filename'
 import { COMPANY, THANK_YOU_TEXT, formatDisplayDate } from '@/lib/staff/constants'
 import { RECEIPT_NOTE_TEXT, type ReceiptOut } from '@/lib/staff/receipts'
 import { displayPiNumbers } from '@/lib/staff/receipt-allocations'
@@ -16,6 +18,8 @@ interface Props {
   receipt: ReceiptOut
   /** Locally generated SVG QR code linking to the public verification page. */
   qrSvg?: string | null
+  /** Proforma Invoices this receipt pays (own PI + allocations), used for the PDF file name. */
+  linkedInvoices?: ReceiptLinkedInvoice[] | null
 }
 
 function naira2(amount: number | null | undefined): string {
@@ -36,8 +40,11 @@ function qtyText(q: number | null): string {
   return Number(q).toLocaleString('en-NG', { maximumFractionDigits: 2 })
 }
 
-export default function ReceiptPrintView({ receipt, qrSvg = null }: Props) {
+export default function ReceiptPrintView({ receipt, qrSvg = null, linkedInvoices = null }: Props) {
   const { wrapperRef, sheetRef, printNow } = useOnePagePrint<HTMLDivElement, HTMLElement>()
+  // Suggested PDF file name, e.g. Tommy-Tek_Receipt_Roof_Paint_10005
+  const pdfTitle = buildReceiptPdfTitle({ ...receipt, linked_invoices: linkedInvoices })
+  usePdfFilenameTitle(pdfTitle)
   const voided = receipt.is_voided === 1
   const items = receipt.items || []
   const paid = receipt.payment_status === 'PAID'
@@ -63,7 +70,10 @@ export default function ReceiptPrintView({ receipt, qrSvg = null }: Props) {
         </div>
         <button
           type="button"
-          onClick={printNow}
+          onClick={() => {
+            applyPdfFilenameTitle(pdfTitle)
+            printNow()
+          }}
           className="rounded-md bg-[#004aad] hover:bg-[#003b8a] text-white font-semibold text-sm px-4 py-2 shadow-sm"
         >
           Print / Save as PDF
