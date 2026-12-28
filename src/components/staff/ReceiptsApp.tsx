@@ -715,7 +715,7 @@ export default function ReceiptsApp({ initialUser }: { initialUser: SafeStaffUse
           <table className="min-w-full text-xs sm:text-sm">
             <thead className="bg-slate-100 text-slate-700">
               <tr>
-                {['Receipt #', 'Date', 'Customer', 'Phone', 'PI #', 'Description', 'Amount Received', 'Total Paid to Date', 'Balance', 'Method', 'Status', 'Received By', 'Actions'].map(
+                {['Receipt #', 'Date', 'Customer', 'Phone', 'PI #', 'Description', 'Amount Received', 'Total Paid to Date', 'Balance', 'Method', 'Status', 'Issued By', 'Actions'].map(
                   (h) => (
                     <th key={h} className="p-2 text-left font-semibold whitespace-nowrap">{h}</th>
                   )
@@ -1121,7 +1121,7 @@ export default function ReceiptsApp({ initialUser }: { initialUser: SafeStaffUse
                     <input type="text" value={form.piNumber} onChange={(e) => set('piNumber', e.target.value)} className={inputCls} />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-slate-600 mb-1">Received By *</label>
+                    <label className="block text-xs font-medium text-slate-600 mb-1">Issued By *</label>
                     <input type="text" required value={form.receivedBy} onChange={(e) => set('receivedBy', e.target.value)} className={inputCls} />
                   </div>
                   <div>

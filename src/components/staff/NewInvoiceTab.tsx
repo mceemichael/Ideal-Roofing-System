@@ -6,6 +6,7 @@ import { formatNaira, todayIsoDate } from '@/lib/staff/constants'
 import type { CategoryRow, PriceItemRow, SafeStaffUser } from '@/lib/staff/db'
 import type { DiscountType } from '@/lib/staff/math'
 import type { InvoiceDuplicateDraft } from '@/lib/staff/duplicate'
+import { handleEnterMovesToNextField } from '@/lib/staff/form-enter-nav'
 
 interface LineDraft {
   localId: string
@@ -245,7 +246,13 @@ export default function NewInvoiceTab({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6">
+    <form
+      onSubmit={handleSubmit}
+      onKeyDown={(e) => {
+        handleEnterMovesToNextField(e)
+      }}
+      className="space-y-6"
+    >
       {duplicate && (
         <div className="rounded-lg bg-amber-50 border border-amber-300 px-4 py-3 text-sm text-amber-900 flex flex-wrap items-center justify-between gap-3">
           <div>

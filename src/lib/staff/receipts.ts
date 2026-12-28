@@ -2,6 +2,26 @@
 // Pure functions with ZERO imports so unit tests can load this file directly (like ./sales.ts and ./stock.ts).
 // Receipts only ever carry selling / payment amounts — never cost prices or warehouse stock.
 
+/**
+ * Legacy short staff names -> full names printed on E-Receipts ("Issued By").
+ * Kept inline so this module stays import-free for the unit tests.
+ */
+const RECEIPT_LEGACY_STAFF_NAMES: Record<string, string> = {
+  folake: 'Folake Shotayo',
+  'ms folake': 'Folake Shotayo',
+  jennifer: 'Jennifer Ogbodo',
+  'ms jennifer': 'Jennifer Ogbodo',
+  admin: 'Michael Chibuzo',
+  chibuzo: 'Michael Chibuzo',
+  'chibuzo (admin)': 'Michael Chibuzo',
+  'admin (chibuzo)': 'Michael Chibuzo',
+}
+
+export function fullStaffNameForReceipt(name: string | null | undefined): string {
+  const trimmed = String(name ?? '').trim().replace(/\s+/g, ' ')
+  return RECEIPT_LEGACY_STAFF_NAMES[trimmed.toLowerCase()] ?? trimmed
+}
+
 export const RECEIPT_START_NUMBER = 10001
 
 export const RECEIPT_PAYMENT_METHODS = [
@@ -256,8 +276,11 @@ export function normalizeReceiptInput(
   const paymentMethod = str(g('paymentMethod', 'payment_method'), 100)
   if (!paymentMethod) throw new ReceiptInputError('Payment method is required')
 
-  const receivedBy = str(g('receivedBy', 'received_by'), 100) || opts.receivedBy
-  if (!receivedBy) throw new ReceiptInputError('Received by is required')
+  const issuedRaw = ['receivedBy', 'received_by', 'issuedBy', 'issued_by']
+    .map((k) => raw[k])
+    .find((v) => v !== undefined)
+  const receivedBy = fullStaffNameForReceipt(str(issuedRaw, 100) || opts.receivedBy)
+  if (!receivedBy) throw new ReceiptInputError('Issued by is required')
 
   const balance = computeReceiptBalance(totalOrder, paidToDate)
 

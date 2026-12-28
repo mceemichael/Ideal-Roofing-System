@@ -85,7 +85,7 @@ test('normalizeReceiptInput: computes balance, status and amount in words', () =
   assert.equal(n.balance_remaining, 750000)
   assert.equal(n.payment_status, 'PART PAID')
   assert.equal(n.amount_in_words, 'Seven Hundred and Fifty Thousand Naira Only')
-  assert.equal(n.received_by, 'Folake')
+  assert.equal(n.received_by, 'Folake Shotayo')
 
   const full = normalizeReceiptInput(
     {

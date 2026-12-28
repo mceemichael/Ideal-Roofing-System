@@ -353,13 +353,13 @@ export default function ReceiptPrintView({ receipt, qrSvg = null, linkedInvoices
           </div>
         )}
 
-        {/* Received by / Authorized signatory */}
+        {/* Issued by / Authorized signatory */}
         <section className="grid grid-cols-2 gap-8 mb-3 mt-4 text-xs sm:text-[13px]">
           <div>
             <div className="border-b border-slate-500 h-8 flex items-end pb-0.5 font-bold text-slate-950">
               {receipt.received_by}
             </div>
-            <div className="mt-1 font-semibold text-slate-800">Received By</div>
+            <div className="mt-1 font-semibold text-slate-800">Issued By</div>
           </div>
           <div>
             {showStamp ? (

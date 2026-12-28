@@ -8,6 +8,7 @@ import {
 } from '@/lib/staff/db'
 import { computeInvoiceTotals, type DiscountType, type InvoiceLineInput } from '@/lib/staff/math'
 import { generateVerifyToken } from '@/lib/staff/verify'
+import { fullStaffName } from '@/lib/staff/staff-names'
 
 export const dynamic = 'force-dynamic'
 
@@ -200,7 +201,9 @@ export async function POST(req: NextRequest) {
     // Atomically allocate sequential 5-digit invoice number ONLY after all validation succeeds
     const invoiceNumber = await allocateNextInvoiceNumber(auth.db, categoryKey)
     const invoiceId = crypto.randomUUID()
-    const preparedBy = (body.preparedBy || auth.user.displayName).trim() || auth.user.displayName
+    const preparedBy =
+      fullStaffName((body.preparedBy || auth.user.displayName).trim() || auth.user.displayName) ||
+      fullStaffName(auth.user.displayName)
     // Unguessable token for the QR-code authenticity verification page
     const verifyToken = generateVerifyToken()
 

@@ -64,9 +64,10 @@ function issuerTokens(v: string | null | undefined): string[] {
 function matchIssuer(v: string | null | undefined): ReceiptStampKey | null {
   const tokens = issuerTokens(v)
   if (!tokens.length) return null
-  // Admin account: username "admin", display name "Chibuzo".
+  // Admin account: username "admin"; display name "Chibuzo" (legacy) or "Michael Chibuzo".
   if (tokens.includes('admin') || tokens.includes('chibuzo')) return 'admin'
-  if (tokens.includes('folake')) return 'folake'
+  // Folake account: display name "Folake" (legacy) or "Folake Shotayo".
+  if (tokens.includes('folake') || tokens.includes('shotayo')) return 'folake'
   if (tokens.includes('jennifer')) return 'jennifer'
   return null
 }
