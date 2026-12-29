@@ -211,3 +211,66 @@
     max-width: 160px !important;
   }
 }
+
+/* Stock Book: keep the product/item column visible during horizontal scrolling. */
+@media screen {
+  .stock-inventory-scroll {
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+    isolation: isolate;
+  }
+
+  table.stock-inventory-table {
+    border-collapse: separate;
+    border-spacing: 0;
+  }
+
+  table.stock-inventory-table > thead > tr > th {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    background-color: #f1f5f9;
+  }
+
+  table.stock-inventory-table > tbody > tr > td {
+    border-top: 1px solid #f1f5f9;
+  }
+
+  table.stock-inventory-table > thead > tr > th.stock-product-cell,
+  table.stock-inventory-table > tbody > tr > td.stock-product-cell {
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    background-color: #ffffff;
+    box-shadow: inset -1px 0 0 #cbd5e1, 4px 0 5px -4px rgba(15, 23, 42, 0.3);
+  }
+
+  table.stock-inventory-table > thead > tr > th.stock-product-cell {
+    z-index: 4;
+    background-color: #f1f5f9;
+  }
+
+  table.stock-inventory-table > tbody > tr:hover:not(.stock-voided-row) > td.stock-product-cell {
+    background-color: #f8fafc;
+  }
+
+  table.stock-inventory-table > tbody > tr.stock-voided-row > td.stock-product-cell {
+    background-color: #fef2f2;
+  }
+
+  .stock-inventory-table .stock-product-content {
+    width: 190px;
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.35;
+  }
+
+  @media (max-width: 639px) {
+    .stock-inventory-table .stock-product-content {
+      width: 116px;
+    }
+  }
+}

@@ -61,6 +61,15 @@ function StatusBadge({ status }: { status: StockStatus }) {
   return <span className={'inline-block rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap ' + cls}>{status}</span>
 }
 
+function StockProductName({ name, sku }: { name: string | null | undefined; sku?: string }) {
+  return (
+    <div className="stock-product-content">
+      <span className="block">{name}</span>
+      {sku && <span className="block font-mono text-xs font-normal text-slate-500">SKU: {sku}</span>}
+    </div>
+  )
+}
+
 const inputCls = 'w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-[#004aad] focus:outline-none'
 
 export default function StockApp({ initialUser }: { initialUser: SafeStaffUser }) {
@@ -309,20 +318,19 @@ export default function StockApp({ initialUser }: { initialUser: SafeStaffUser }
         ) : data ? (
           <>
             {tab === 'stone' && (
-              <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
-                <table className="min-w-full text-sm">
+              <div className="stock-inventory-scroll overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
+                <table className="stock-inventory-table min-w-full text-sm">
                   <thead className="bg-slate-100 text-xs uppercase text-slate-600">
                     <tr>
-                      {['SKU', 'Product', 'Colour', 'Grade', 'Unit', 'Opening', 'Received', 'Sold', 'Current', 'Reorder', 'Status', 'Cost', 'Selling', 'Stock Cost', 'Stock at Selling', 'Count Date', ''].map((h) => (
-                        <th key={h} className="px-2 py-2 text-left whitespace-nowrap">{h}</th>
+                      {['Product', 'Colour', 'Grade', 'Unit', 'Opening', 'Received', 'Sold', 'Current', 'Reorder', 'Status', 'Cost', 'Selling', 'Stock Cost', 'Stock at Selling', 'Count Date', ''].map((h) => (
+                        <th key={h} className={'px-2 py-2 text-left whitespace-nowrap' + (h === 'Product' || h === 'Item' ? ' stock-product-cell' : '')}>{h}</th>
                       ))}
                     </tr>
                   </thead>
                   <tbody>
                     {stoneRows.map((r) => (
                       <tr key={r.id} className="border-t border-slate-100 hover:bg-slate-50" title={r.notes || undefined}>
-                        <td className="px-2 py-1.5 font-mono text-xs">{r.sku}</td>
-                        <td className="px-2 py-1.5 font-medium">{r.product}</td>
+                        <td className="stock-product-cell px-2 py-1.5 font-medium"><StockProductName name={r.product} sku={r.sku} /></td>
                         <td className="px-2 py-1.5">{r.colour || '—'}</td>
                         <td className="px-2 py-1.5">{r.grade || '—'}</td>
                         <td className="px-2 py-1.5">{r.unit || '—'}</td>
@@ -342,7 +350,7 @@ export default function StockApp({ initialUser }: { initialUser: SafeStaffUser }
                         </td>
                       </tr>
                     ))}
-                    {stoneRows.length === 0 && <tr><td colSpan={17} className="px-3 py-6 text-center text-slate-500">No matching stone SKUs.</td></tr>}
+                    {stoneRows.length === 0 && <tr><td colSpan={16} className="px-3 py-6 text-center text-slate-500">No matching stone SKUs.</td></tr>}
                   </tbody>
                 </table>
               </div>
@@ -350,20 +358,19 @@ export default function StockApp({ initialUser }: { initialUser: SafeStaffUser }
 
             {tab === 'aluzinc' && (
               <>
-              <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
-                <table className="min-w-full text-sm">
+              <div className="stock-inventory-scroll overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
+                <table className="stock-inventory-table min-w-full text-sm">
                   <thead className="bg-slate-100 text-xs uppercase text-slate-600">
                     <tr>
-                      {['SKU', 'Product', 'Colour', 'Gauge', 'Unit', 'Opening', 'Received', 'Sold', 'Current', 'Reorder', 'Status', 'Cost', 'Selling', 'Stock Cost', 'Stock at Selling', 'Count Date', ''].map((h) => (
-                        <th key={h} className="px-2 py-2 text-left whitespace-nowrap">{h}</th>
+                      {['Product', 'Colour', 'Gauge', 'Unit', 'Opening', 'Received', 'Sold', 'Current', 'Reorder', 'Status', 'Cost', 'Selling', 'Stock Cost', 'Stock at Selling', 'Count Date', ''].map((h) => (
+                        <th key={h} className={'px-2 py-2 text-left whitespace-nowrap' + (h === 'Product' || h === 'Item' ? ' stock-product-cell' : '')}>{h}</th>
                       ))}
                     </tr>
                   </thead>
                   <tbody>
                     {aluzincRows.map((r) => (
                       <tr key={r.id} className="border-t border-slate-100 hover:bg-slate-50" title={r.notes || undefined}>
-                        <td className="px-2 py-1.5 font-mono text-xs">{r.sku}</td>
-                        <td className="px-2 py-1.5 font-medium">{r.product}</td>
+                        <td className="stock-product-cell px-2 py-1.5 font-medium"><StockProductName name={r.product} sku={r.sku} /></td>
                         <td className="px-2 py-1.5">{r.colour || '—'}</td>
                         <td className="px-2 py-1.5">{r.grade || '—'}</td>
                         <td className="px-2 py-1.5">{r.unit || '—'}</td>
@@ -383,7 +390,7 @@ export default function StockApp({ initialUser }: { initialUser: SafeStaffUser }
                         </td>
                       </tr>
                     ))}
-                    {aluzincRows.length === 0 && <tr><td colSpan={17} className="px-3 py-6 text-center text-slate-500">No matching Alu Zinc SKUs.</td></tr>}
+                    {aluzincRows.length === 0 && <tr><td colSpan={16} className="px-3 py-6 text-center text-slate-500">No matching Alu Zinc SKUs.</td></tr>}
                   </tbody>
                 </table>
               </div>
@@ -392,12 +399,12 @@ export default function StockApp({ initialUser }: { initialUser: SafeStaffUser }
             )}
 
             {tab === 'gutter' && (
-              <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
-                <table className="min-w-full text-sm">
+              <div className="stock-inventory-scroll overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
+                <table className="stock-inventory-table min-w-full text-sm">
                   <thead className="bg-slate-100 text-xs uppercase text-slate-600">
                     <tr>
-                      {['SKU', 'Item', 'Tracks Colour', 'Unit', 'Opening B', 'Opening W', 'Received B', 'Received W', 'Sold B', 'Sold W', 'Current B', 'Current W', 'Current Total', 'Reorder', 'Status', 'Cost', 'Selling', 'Stock Cost', 'Stock at Selling', 'Count Date', ''].map((h) => (
-                        <th key={h} className="px-2 py-2 text-left whitespace-nowrap">{h}</th>
+                      {['Item', 'Tracks Colour', 'Unit', 'Opening B', 'Opening W', 'Received B', 'Received W', 'Sold B', 'Sold W', 'Current B', 'Current W', 'Current Total', 'Reorder', 'Status', 'Cost', 'Selling', 'Stock Cost', 'Stock at Selling', 'Count Date', ''].map((h) => (
+                        <th key={h} className={'px-2 py-2 text-left whitespace-nowrap' + (h === 'Product' || h === 'Item' ? ' stock-product-cell' : '')}>{h}</th>
                       ))}
                     </tr>
                   </thead>
@@ -406,8 +413,7 @@ export default function StockApp({ initialUser }: { initialUser: SafeStaffUser }
                       const tracks = Number(r.tracks_colour) === 1
                       return (
                         <tr key={r.id} className="border-t border-slate-100 hover:bg-slate-50" title={r.notes || undefined}>
-                          <td className="px-2 py-1.5 font-mono text-xs">{r.sku}</td>
-                          <td className="px-2 py-1.5 font-medium">{r.item}</td>
+                          <td className="stock-product-cell px-2 py-1.5 font-medium"><StockProductName name={r.item} sku={r.sku} /></td>
                           <td className="px-2 py-1.5">{tracks ? 'Yes' : 'No'}</td>
                           <td className="px-2 py-1.5">{r.unit || '—'}</td>
                           <td className="px-2 py-1.5 text-right">{qty(r.opening_black)}</td>
@@ -432,7 +438,7 @@ export default function StockApp({ initialUser }: { initialUser: SafeStaffUser }
                         </tr>
                       )
                     })}
-                    {gutterRows.length === 0 && <tr><td colSpan={21} className="px-3 py-6 text-center text-slate-500">No matching gutter SKUs.</td></tr>}
+                    {gutterRows.length === 0 && <tr><td colSpan={20} className="px-3 py-6 text-center text-slate-500">No matching gutter SKUs.</td></tr>}
                   </tbody>
                 </table>
                 <div className="px-3 py-2 text-xs text-slate-500">Accessories with Tracks Colour = No are counted as one total (shown in the B columns, including N/A receipts and sales).</div>
@@ -440,12 +446,12 @@ export default function StockApp({ initialUser }: { initialUser: SafeStaffUser }
             )}
 
             {tab === 'in' && (
-              <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
-                <table className="min-w-full text-sm">
+              <div className="stock-inventory-scroll overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
+                <table className="stock-inventory-table min-w-full text-sm">
                   <thead className="bg-slate-100 text-xs uppercase text-slate-600">
                     <tr>
-                      {['Date', 'Supplier', inCategory === 'gutter' ? 'Item' : 'Product', 'Colour', ...(inCategory === 'stone' ? ['Grade'] : inCategory === 'aluzinc' ? ['Gauge'] : []), 'Qty', 'Unit Cost', 'Line Total', 'Notes', 'Recorded By', ''].map((h, i) => (
-                        <th key={h + i} className="px-2 py-2 text-left whitespace-nowrap">{h}</th>
+                      {[inCategory === 'gutter' ? 'Item' : 'Product', 'Date', 'Supplier', 'Colour', ...(inCategory === 'stone' ? ['Grade'] : inCategory === 'aluzinc' ? ['Gauge'] : []), 'Qty', 'Unit Cost', 'Line Total', 'Notes', 'Recorded By', ''].map((h, i) => (
+                        <th key={h + i} className={'px-2 py-2 text-left whitespace-nowrap' + (i === 0 ? ' stock-product-cell' : '')}>{h}</th>
                       ))}
                     </tr>
                   </thead>
@@ -455,10 +461,10 @@ export default function StockApp({ initialUser }: { initialUser: SafeStaffUser }
                       .map((r) => {
                         const item = inCategory === 'gutter' ? (r as GutterStockInRow).item : (r as StoneStockInRow).product
                         return (
-                          <tr key={r.id} className={'border-t border-slate-100 ' + (r.is_voided ? 'bg-red-50 text-slate-400 line-through' : 'hover:bg-slate-50')}>
+                          <tr key={r.id} className={'border-t border-slate-100 ' + (r.is_voided ? 'stock-voided-row bg-red-50 text-slate-400 line-through' : 'hover:bg-slate-50')}>
+                            <td className="stock-product-cell px-2 py-1.5 font-medium"><StockProductName name={item} /></td>
                             <td className="px-2 py-1.5 whitespace-nowrap">{dmy(r.entry_date)}</td>
                             <td className="px-2 py-1.5">{r.supplier || '—'}</td>
-                            <td className="px-2 py-1.5 font-medium">{item}</td>
                             <td className="px-2 py-1.5">{r.colour || '—'}</td>
                             {inCategory !== 'gutter' && <td className="px-2 py-1.5">{(r as StoneStockInRow).grade || '—'}</td>}
                             <td className="px-2 py-1.5 text-right">{qty(r.qty)}</td>
