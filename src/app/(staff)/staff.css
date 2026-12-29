@@ -53,8 +53,9 @@
     border: none !important;
     margin: 0 !important;
     padding: 0 !important;
-    max-width: 100% !important;
-    width: 100% !important;
+    /* No width / max-width here: the sheet fills its wrapper (width: auto) and any
+       fit sizing stays possible. A forced width: 100% !important used to defeat the
+       one-page fit and shrink the sheet to ~60% of the page on the left. */
   }
 
   /* One-page A4 print: outer shell never forces a full viewport height */
@@ -68,8 +69,9 @@
   .print-fit-wrapper {
     margin: 0 !important;
     padding: 0 !important;
-    break-inside: avoid;
-    page-break-inside: avoid;
+    /* Never clip or force a height: a fixed wrapper height cut off totals/stamp/QR. */
+    height: auto !important;
+    overflow: visible !important;
   }
 
   /* Slightly tighter vertical spacing so standard PIs / receipts fit at 100% */
@@ -116,12 +118,29 @@
     padding-bottom: 4px !important;
   }
 
+  /* Keep only small blocks together. Tall sections (items table, allocation
+     breakdown) must be allowed to break, otherwise the whole block is pushed to
+     the next page and leaves a large blank gap. */
   .invoice-sheet tr,
   .invoice-sheet header,
   .invoice-sheet footer,
-  .invoice-sheet section {
+  .invoice-sheet section.grid.mt-4 {
     break-inside: avoid;
     page-break-inside: avoid;
+  }
+
+  .invoice-sheet section {
+    break-inside: auto;
+    page-break-inside: auto;
+  }
+
+  /* Repeat column headings if a very long document ever needs a second page */
+  .invoice-sheet table thead {
+    display: table-header-group;
+  }
+
+  .invoice-sheet table tfoot {
+    display: table-footer-group;
   }
 
   .invoice-sheet [aria-label^="QR code"] {
@@ -134,3 +153,61 @@
   }
 }
 
+
+/* ---------------------------------------------------------------------------
+   Compact print density (.print-compact on .invoice-sheet), switched on by
+   print-one-page.ts only when a PI / receipt is taller than one A4 page.
+   The same rules apply in the hidden measuring iframe (.print-measure-frame),
+   where the @media print rules are copied in unwrapped.
+   --------------------------------------------------------------------------- */
+@media print {
+  .invoice-sheet.print-compact > header {
+    padding-bottom: 4px !important;
+  }
+
+  .invoice-sheet.print-compact > header img {
+    height: 60px !important;
+  }
+
+  .invoice-sheet.print-compact > * + * {
+    margin-bottom: 3px !important;
+  }
+
+  .invoice-sheet.print-compact > section.grid {
+    margin-bottom: 4px !important;
+  }
+
+  .invoice-sheet.print-compact section.mt-4 {
+    margin-top: 6px !important;
+  }
+
+  .invoice-sheet.print-compact .min-h-\[64px\] {
+    padding-top: 2px !important;
+    padding-bottom: 2px !important;
+  }
+
+  .invoice-sheet.print-compact .invoice-items-table th,
+  .invoice-sheet.print-compact .invoice-items-table td {
+    padding-top: 1px !important;
+    padding-bottom: 1px !important;
+    line-height: 1.2 !important;
+  }
+
+  .invoice-sheet.print-compact .invoice-items-table tfoot td {
+    padding-top: 2px !important;
+    padding-bottom: 2px !important;
+  }
+
+  .invoice-sheet.print-compact .h-8 {
+    height: 20px !important;
+  }
+
+  .invoice-sheet.print-compact [aria-label^="QR code"] {
+    width: 52px !important;
+    height: 52px !important;
+  }
+
+  .invoice-sheet.print-compact .receipt-stamp {
+    max-width: 160px !important;
+  }
+}
