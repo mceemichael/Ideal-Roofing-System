@@ -19,7 +19,9 @@
 //   Current Black = Opening Black + Received Black - Sold Black (blank Opening counts as 0)
 //   Current White = Opening White + Received White - Sold White
 //   Current Total = Current Black + Current White
-//   Status   = Current Total <= 0 -> "Out of stock"; <= Reorder -> "Low stock"; otherwise "In stock"
+//   Status   = Tracks colour No: Current Total <= 0 -> "Out of stock"; <= Reorder -> "Low stock"; otherwise "In stock"
+//              Tracks colour Yes: Black or White <= 0 -> "Out of stock"; Black or White <= Reorder -> "Low stock";
+//              otherwise "In stock" (user request, 29 Dec 2026)
 //              (both openings blank -> "Not counted")
 //
 // Aluminium sales never deduct stock. "Bought in" (and blank Source) never deducts stock.
@@ -136,6 +138,7 @@ export interface GutterStockLine extends GutterInventoryRow {
   current_white: number
   current_total: number | null
   status: StockStatus
+  status_detail?: string
   stock_cost: number | null
   stock_at_selling: number | null
 }
@@ -230,6 +233,43 @@ export function gutterStatus(
   if (cur <= 0) return 'Out of stock'
   if (reorder !== null && reorder !== undefined && cur <= reorder) return 'Low stock'
   return 'In stock'
+}
+
+export function gutterColourStatus(
+  openingBlack: number | null,
+  openingWhite: number | null,
+  currentBlack: number | null,
+  currentWhite: number | null,
+  reorder: number | null
+): { status: StockStatus; status_detail: string } {
+  if ((openingBlack === null || openingBlack === undefined) && (openingWhite === null || openingWhite === undefined)) {
+    return { status: 'Not counted', status_detail: 'Not counted' }
+  }
+  const out: string[] = []
+  const low: string[] = []
+  for (const [colour, value] of [['Black', currentBlack], ['White', currentWhite]] as [string, number | null][]) {
+    const cur = num(value)
+    if (cur <= 0) out.push(colour)
+    else if (reorder !== null && reorder !== undefined && cur <= reorder) low.push(colour)
+  }
+  if (out.length) {
+    const label = 'Out of stock (' + out.join(' & ') + ')'
+    return { status: 'Out of stock', status_detail: low.length ? label + ', Low (' + low.join(' & ') + ')' : label }
+  }
+  if (low.length) return { status: 'Low stock', status_detail: 'Low stock (' + low.join(' & ') + ')' }
+  return { status: 'In stock', status_detail: 'In stock' }
+}
+
+function gutterStatusFields(
+  row: GutterInventoryRow,
+  tracks: boolean,
+  currentBlack: number,
+  currentWhite: number,
+  currentTotal: number | null
+): { status: StockStatus; status_detail: string } {
+  if (tracks) return gutterColourStatus(row.opening_black, row.opening_white, currentBlack, currentWhite, row.reorder_level)
+  const status = gutterStatus(row.opening_black, row.opening_white, currentTotal, row.reorder_level)
+  return { status, status_detail: status }
 }
 
 /** Alternate names staff use for Stone products. Used only for stock matching; saved names stay unchanged. */
@@ -446,7 +486,7 @@ export function computeGutterInventory(
       current_black: currentBlack,
       current_white: currentWhite,
       current_total: currentTotal,
-      status: gutterStatus(row.opening_black, row.opening_white, currentTotal, row.reorder_level),
+      ...gutterStatusFields(row, tracks, currentBlack, currentWhite, currentTotal),
       stock_cost: currentTotal === null ? null : round3(num(row.cost_price) * currentTotal),
       stock_at_selling: currentTotal === null ? null : round3(num(row.selling_price) * currentTotal),
     }

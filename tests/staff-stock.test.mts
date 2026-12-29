@@ -140,7 +140,7 @@ test('gutter count date: receipts and sales strictly after count date', () => {
   assert.equal(g.current_black, 11)
 })
 
-test('gutter status rules', () => {
+test('gutter status rules for items not tracked by colour', () => {
   assert.equal(gutterStatus(null, null, null, 5), 'Not counted')
   assert.equal(gutterStatus(0, 0, 0, 5), 'Out of stock')
   assert.equal(gutterStatus(3, 0, 3, 5), 'Low stock')

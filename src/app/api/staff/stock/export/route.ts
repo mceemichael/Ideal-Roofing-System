@@ -18,7 +18,7 @@ const EXPORTS: Record<string, Col[]> = {
     ['Opening Black', 'opening_black'], ['Opening White', 'opening_white'], ['Reorder', 'reorder_level'],
     ['Cost', 'cost_price'], ['Selling', 'selling_price'], ['Received Black', 'received_black'], ['Received White', 'received_white'],
     ['Sold Black', 'sold_black'], ['Sold White', 'sold_white'], ['Current Black', 'current_black'], ['Current White', 'current_white'],
-    ['Current Total', 'current_total'], ['Status', 'status'], ['Notes', 'notes'], ['Stock cost', 'stock_cost'], ['Count date', 'count_date'],
+    ['Current Total', 'current_total'], ['Status', 'status_detail'], ['Notes', 'notes'], ['Stock cost', 'stock_cost'], ['Count date', 'count_date'],
   ].map(([header, field]) => ({ header, field })),
   'aluzinc-inventory': [
     ['SKU', 'sku'], ['Product', 'product'], ['Colour', 'colour'], ['Gauge', 'grade'], ['Unit', 'unit'],

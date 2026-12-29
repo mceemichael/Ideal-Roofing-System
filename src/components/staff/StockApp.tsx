@@ -49,7 +49,7 @@ function dmy(v: string | null | undefined): string {
   }
 }
 
-function StatusBadge({ status }: { status: StockStatus }) {
+function StatusBadge({ status, detail }: { status: StockStatus; detail?: string }) {
   const cls =
     status === 'Out of stock'
       ? 'bg-red-100 text-red-800'
@@ -58,7 +58,19 @@ function StatusBadge({ status }: { status: StockStatus }) {
         : status === 'Not counted'
           ? 'bg-slate-200 text-slate-700'
           : 'bg-emerald-100 text-emerald-800'
-  return <span className={'inline-block rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap ' + cls}>{status}</span>
+  const specific = !!detail && detail !== status
+  return (
+    <span
+      title={specific ? detail : undefined}
+      className={
+        'inline-block px-2 py-0.5 text-xs font-semibold ' +
+        (specific ? 'max-w-[12rem] whitespace-normal rounded-xl text-center leading-snug sm:max-w-none sm:whitespace-nowrap ' : 'rounded-full whitespace-nowrap ') +
+        cls
+      }
+    >
+      {detail || status}
+    </span>
+  )
 }
 
 function StockProductName({ name, sku }: { name: string | null | undefined; sku?: string }) {
@@ -140,7 +152,7 @@ export default function StockApp({ initialUser }: { initialUser: SafeStaffUser }
     return data.gutterInventory.filter(
       (r) =>
         (statusFilter === 'All' || r.status === statusFilter) &&
-        (!q || [r.sku, r.item, r.notes].some((x) => String(x ?? '').toLowerCase().includes(q)))
+        (!q || [r.sku, r.item, r.notes, r.status, r.status_detail].some((x) => String(x ?? '').toLowerCase().includes(q)))
     )
   }, [data, q, statusFilter])
 
@@ -426,7 +438,7 @@ export default function StockApp({ initialUser }: { initialUser: SafeStaffUser }
                           <td className="px-2 py-1.5 text-right">{tracks ? qty(r.current_white) : '—'}</td>
                           <td className="px-2 py-1.5 text-right font-semibold">{qty(r.current_total)}</td>
                           <td className="px-2 py-1.5 text-right">{qty(r.reorder_level)}</td>
-                          <td className="px-2 py-1.5"><StatusBadge status={r.status} /></td>
+                          <td className="px-2 py-1.5"><StatusBadge status={r.status} detail={r.status_detail} /></td>
                           <td className="px-2 py-1.5 text-right">{naira(r.cost_price)}</td>
                           <td className="px-2 py-1.5 text-right">{naira(r.selling_price)}</td>
                           <td className="px-2 py-1.5 text-right">{naira(r.stock_cost)}</td>
