@@ -30,11 +30,12 @@ export async function loadStockBook(db: D1Database) {
       .all<StockSaleRow>(),
     // Sales recorded in the portal itself. Rows imported from the staff sales book (import_source set)
     // are already represented by the reconciled warehouse ledger above, so they are not deducted twice.
+    // Aluminium sales are included only for AC-* accessories; crossCategoryGutterSales filters the rest.
     db
       .prepare(
         `SELECT id, category, sale_date, pi_number, customer_name, product_or_item, colour, grade, source, supplied, qty, is_voided
          FROM sales_records
-         WHERE is_voided = 0 AND (supplied IS NULL OR supplied = 'Yes') AND import_source IS NULL AND category IN ('stone', 'gutter', 'aluzinc')`
+         WHERE is_voided = 0 AND (supplied IS NULL OR supplied = 'Yes') AND import_source IS NULL AND category IN ('stone', 'gutter', 'aluzinc', 'aluminium')`
       )
       .all<StockSaleRow>(),
   ])

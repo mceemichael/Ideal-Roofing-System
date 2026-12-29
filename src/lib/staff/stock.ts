@@ -232,14 +232,38 @@ export function gutterStatus(
   return 'In stock'
 }
 
-function stoneKey(product: unknown, colour: unknown, grade: unknown): string {
+/** Alternate names staff use for Stone products. Used only for stock matching; saved names stay unchanged. */
+const STONE_ALIASES: ReadonlyMap<string, string> = new Map([
+  ['ridge cap', 'gerard ridges'],
+  ['ridge caps', 'gerard ridges'],
+])
+
+function stoneProductName(product: unknown): string {
+  const n = normText(product)
+  return STONE_ALIASES.get(n) ?? n
+}
+
+function rawStoneKey(product: unknown, colour: unknown, grade: unknown): string {
   return normText(product) + '|' + normText(colour) + '|' + normText(grade)
+}
+
+function stoneKey(product: unknown, colour: unknown, grade: unknown): string {
+  return stoneProductName(product) + '|' + normText(colour) + '|' + normText(grade)
 }
 
 export function computeStoneInventory(
   inventory: StoneInventoryRow[],
   stockIn: StoneStockInRow[],
   sales: StockSaleRow[]
+): StoneStockLine[] {
+  return computeProductInventory(inventory, stockIn, sales, stoneKey)
+}
+
+function computeProductInventory(
+  inventory: StoneInventoryRow[],
+  stockIn: StoneStockInRow[],
+  sales: StockSaleRow[],
+  stoneKey: (product: unknown, colour: unknown, grade: unknown) => string
 ): StoneStockLine[] {
   const receipts = stockIn.filter((r) => !r.is_voided)
   const sold = sales.filter(
@@ -286,7 +310,7 @@ export function computeAluzincInventory(
   const mapped = sales
     .filter((s) => s.category === 'aluzinc')
     .map((s) => ({ ...s, category: 'stone' }))
-  return computeStoneInventory(inventory, stockIn, mapped)
+  return computeProductInventory(inventory, stockIn, mapped, rawStoneKey)
 }
 
 
@@ -304,6 +328,23 @@ const ACCESSORY_ALIASES: Record<string, string> = {
   'gerard nails': 'gerard nail',
   'sunbreaker (blade)': 'sunbreaker',
   'sunbreaker blade': 'sunbreaker',
+
+  // WC-07
+  'outer corner': 'outside',
+  'outer corners': 'outside',
+  'outside corner': 'outside',
+  'outside corners': 'outside',
+
+  // WC-08
+  'inner corner': 'inside',
+  'inner corners': 'inside',
+  'inside corner': 'inside',
+  'inside corners': 'inside',
+
+  // AC-11
+  'tonado nail': 'tornado nail',
+  'tonado nails': 'tornado nail',
+  'tornado nails': 'tornado nail',
 }
 
 /** Normalised Gutter & Accessories item name for a sale's product/item, resolving accessory aliases. */
@@ -335,15 +376,15 @@ export function crossCategoryGutterSales(
   own: OwnCategoryInventory = {}
 ): StockSaleRow[] {
   const items = new Map<string, GutterInventoryRow>()
-  for (const r of gutter) items.set(normText(r.item), r)
-  const stoneProducts = new Set((own.stone ?? []).map((r) => normText(r.product)))
+  for (const r of gutter) items.set(accessoryItemName(r.item), r)
+  const stoneProducts = new Set((own.stone ?? []).map((r) => stoneProductName(r.product)))
   const aluzincProducts = new Set((own.aluzinc ?? []).map((r) => normText(r.product)))
   const out: StockSaleRow[] = []
   for (const s of sales) {
     if (s.is_voided || !isSuppliedSale(s.supplied) || !isFromStore(s.source) || s.category === 'gutter') continue
     if (s.category !== 'stone' && s.category !== 'aluzinc' && s.category !== 'aluminium') continue
     const ownName = normText(s.product_or_item)
-    if (s.category === 'stone' && stoneProducts.has(ownName)) continue
+    if (s.category === 'stone' && stoneProducts.has(stoneProductName(ownName))) continue
     if (s.category === 'aluzinc' && aluzincProducts.has(ownName)) continue
     const sku = items.get(accessoryItemName(s.product_or_item))
     if (!sku) continue
@@ -365,7 +406,7 @@ export function computeGutterInventory(
     ...crossCategoryGutterSales(inventory, sales, own),
   ]
   return inventory.map((row) => {
-    const item = normText(row.item)
+    const item = accessoryItemName(row.item)
     const tracks = Number(row.tracks_colour) === 1
     const cutoff = countCutoff(row.count_date)
     const blackColours = tracks ? ['black'] : ['black', 'n/a', '']
@@ -374,7 +415,7 @@ export function computeGutterInventory(
     let receivedBlack = 0
     let receivedWhite = 0
     for (const r of receipts) {
-      if (normText(r.item) !== item) continue
+      if (accessoryItemName(r.item) !== item) continue
       if (!(isoDate(r.entry_date) > cutoff)) continue
       if (inBlackColours(r.colour)) receivedBlack += num(r.qty)
       else if (normText(r.colour) === 'white') receivedWhite += num(r.qty)
@@ -386,6 +427,7 @@ export function computeGutterInventory(
       if (!(isoDate(s.sale_date) > cutoff)) continue
       if (inBlackColours(s.colour)) soldBlack += num(s.qty)
       else if (normText(s.colour) === 'white') soldWhite += num(s.qty)
+      else if (!tracks && item === 'tornado nail' && s.category !== 'gutter') soldBlack += num(s.qty)
     }
     const ob = row.opening_black === null || row.opening_black === undefined ? 0 : num(row.opening_black)
     const ow = row.opening_white === null || row.opening_white === undefined ? 0 : num(row.opening_white)
@@ -422,15 +464,15 @@ export function findUnmatchedSales(
   sales: StockSaleRow[],
   aluzinc: AluzincInventoryRow[] = []
 ): UnmatchedSale[] {
-  const aluzincKeys = new Set(aluzinc.map((r) => stoneKey(r.product, r.colour, r.grade)))
+  const aluzincKeys = new Set(aluzinc.map((r) => rawStoneKey(r.product, r.colour, r.grade)))
   const stoneKeys = new Set(stone.map((r) => stoneKey(r.product, r.colour, r.grade)))
   const stoneProducts = new Map<string, StoneInventoryRow[]>()
   for (const r of stone) {
-    const p = normText(r.product)
+    const p = stoneProductName(r.product)
     stoneProducts.set(p, [...(stoneProducts.get(p) || []), r])
   }
   const gutterItems = new Map<string, GutterInventoryRow>()
-  for (const r of gutter) gutterItems.set(normText(r.item), r)
+  for (const r of gutter) gutterItems.set(accessoryItemName(r.item), r)
 
   const crossIds = new Set(crossCategoryGutterSales(gutter, sales, { stone, aluzinc }))
   const out: UnmatchedSale[] = []
@@ -441,14 +483,14 @@ export function findUnmatchedSales(
     let reason: string | null = null
     let cutoff = '0000-00-00'
     if (s.category === 'aluzinc') {
-      if (aluzincKeys.has(stoneKey(s.product_or_item, s.colour, s.grade))) continue
+      if (aluzincKeys.has(rawStoneKey(s.product_or_item, s.colour, s.grade))) continue
       if (crossIds.has(s)) continue
       reason = 'Product / Colour / Gauge does not match any Alu Zinc SKU'
       cutoff = aluzinc.map((r) => countCutoff(r.count_date)).sort()[0] ?? '0000-00-00'
     } else if (s.category === 'stone') {
       if (stoneKeys.has(stoneKey(s.product_or_item, s.colour, s.grade))) continue
       if (crossIds.has(s)) continue
-      const sameProduct = stoneProducts.get(normText(s.product_or_item)) || []
+      const sameProduct = stoneProducts.get(stoneProductName(s.product_or_item)) || []
       reason = sameProduct.length
         ? 'Product exists but Colour/Grade does not match any Stone SKU'
         : 'Product does not match any Stone SKU'
