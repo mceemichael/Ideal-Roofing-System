@@ -229,6 +229,23 @@ export const TEAM = [
   },
 ] as const
 
+// Homepage-only addition. No rating or quote is shown for Folake because
+// none was provided.
+export const HOMEPAGE_TEAM: readonly {
+  name: string
+  role: string
+  image: string
+  rating?: number
+  quote?: string
+}[] = [
+  ...TEAM,
+  {
+    name: 'Folake Shotayo',
+    role: 'Sales Representative',
+    image: '/team/folake-shotayo.jpg',
+  },
+]
+
 export function slugFromPathname(pathname: string): string {
   return pathname.replace(/^\/+|\/+$/g, '').split('/')[0] || ''
 }
