@@ -229,8 +229,8 @@ export const TEAM = [
   },
 ] as const
 
-// Homepage-only addition. No rating or quote is shown for Folake because
-// none was provided.
+// Homepage-only addition. No rating is shown for Folake because none was
+// provided.
 export const HOMEPAGE_TEAM: readonly {
   name: string
   role: string
@@ -242,6 +242,8 @@ export const HOMEPAGE_TEAM: readonly {
   {
     name: 'Folake Shotayo',
     role: 'Sales Representative',
+    quote:
+      'I help you compare our roofing options, get clear pricing, and choose the right materials for your project from start to finish.',
     image: '/team/folake-shotayo.jpg',
   },
 ]
