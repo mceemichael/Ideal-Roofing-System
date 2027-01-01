@@ -27,8 +27,8 @@ export const revalidate = 3600
 type Props = { searchParams: Promise<{ q?: string }> }
 
 const POPULAR = [
-  { label: 'Aluminium prices', href: '/price-of-aluminium-roofing-sheets-in-2026/' },
-  { label: 'Stone coated prices', href: '/price-of-stone-coated-gerard-in-lagos-2025/' },
+  { label: 'Aluminium prices', href: '/price-of-aluminium-roofing-sheets/' },
+  { label: 'Stone coated prices', href: '/price-of-stone-coated-gerard-roof-in-lagos/' },
   { label: 'PVC rain gutter prices', href: '/price-of-pvc-rain-gutter-water-collector/' },
   { label: 'Roof area calculator', href: '/roof-area-calculator/' },
   { label: 'Colour chart', href: '/colour-chart-for-aluminium-roofing-sheet-in-nigeria/' },

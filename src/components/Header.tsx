@@ -27,7 +27,9 @@ export function Header({
   const [open, setOpen] = useState(false)
   const [subOpen, setSubOpen] = useState<string | null>(null)
   const pathname = usePathname()
-  const brandIsH1 = !MONEY_PAGE_SLUGS.has(slugFromPathname(pathname || '/'))
+  const pathSlug = slugFromPathname(pathname || '/')
+  const brandIsH1 =
+    !MONEY_PAGE_SLUGS.has(pathSlug) && pathSlug !== 'stone-coated-pricelist'
   const BrandTag = brandIsH1 ? 'h1' : 'p'
 
   useEffect(() => {

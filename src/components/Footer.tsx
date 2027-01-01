@@ -87,12 +87,12 @@ export function Footer({
             </h2>
             <ul className="mt-4 space-y-2.5">
               <li>
-                <Link href="/price-of-aluminium-roofing-sheets-in-2026/" className="text-sm text-white/70 transition-colors hover:text-white">
+                <Link href="/price-of-aluminium-roofing-sheets/" className="text-sm text-white/70 transition-colors hover:text-white">
                   Aluminium Roofing Sheets
                 </Link>
               </li>
               <li>
-                <Link href="/price-of-stone-coated-gerard-in-lagos-2025/" className="text-sm text-white/70 transition-colors hover:text-white">
+                <Link href="/price-of-stone-coated-gerard-roof-in-lagos/" className="text-sm text-white/70 transition-colors hover:text-white">
                   Stone Coated (Gerard)
                 </Link>
               </li>

@@ -4,7 +4,7 @@ import type { Metadata } from 'next'
 
 import { sanityFetch } from '../../../sanity/client'
 import { latestPostsQuery, siteSettingsQuery } from '../../../sanity/queries'
-import { site, TEAM } from '@/lib/site'
+import { site, HOMEPAGE_TEAM } from '@/lib/site'
 import { buildMetadata } from '@/lib/seo'
 import { graph, organizationSchema, websiteSchema } from '@/lib/schema'
 import { cn } from '@/lib/cn'
@@ -129,7 +129,7 @@ export default async function HomePage() {
           className="aspect-video w-full"
         >
           <source
-            src={`${process.env.MEDIA_ORIGIN}/wp-content/uploads/2026/04/2026-04-04-201337262-v2.mp4#t=0`}
+            src="/wp-content/uploads/2026/04/2026-04-04-201337262-v2.mp4#t=0"
           />
         </video>
       </Container>
@@ -400,8 +400,8 @@ export default async function HomePage() {
           Do not just take our words, google what clients are saying
         </p>
 
-        <div className="mt-10 grid gap-10 sm:grid-cols-3">
-          {TEAM.map((member) => (
+        <div className="mt-10 grid gap-10 sm:grid-cols-2 lg:grid-cols-4 lg:gap-6">
+          {HOMEPAGE_TEAM.map((member) => (
             <div key={member.name}>
               <Image
                 src={member.image}
@@ -411,25 +411,31 @@ export default async function HomePage() {
                 sizes="(max-width: 640px) 60vw, 300px"
                 className="mx-auto aspect-[3/4] w-full max-w-[260px] rounded-xl object-cover"
               />
-              <div
-                className="mt-4 flex items-center justify-center gap-1"
-                role="img"
-                aria-label={'Rated ' + member.rating + ' out of 5'}
-              >
-                {[0, 1, 2, 3, 4].map((i) => (
-                  <svg
-                    key={i}
-                    viewBox="0 0 20 20"
-                    aria-hidden="true"
-                    className={cn('h-4 w-4', i < member.rating ? 'fill-accent' : 'fill-white/20')}
-                  >
-                    <path d="M9.05 2.93c.3-.92 1.6-.92 1.9 0l1.36 4.18a1 1 0 00.95.69h4.4c.97 0 1.37 1.24.59 1.81l-3.56 2.59a1 1 0 00-.36 1.12l1.36 4.18c.3.92-.75 1.69-1.54 1.12l-3.56-2.59a1 1 0 00-1.18 0l-3.56 2.59c-.78.57-1.83-.2-1.53-1.12l1.36-4.18a1 1 0 00-.37-1.12L1.75 9.61c-.78-.57-.38-1.81.59-1.81h4.4a1 1 0 00.95-.69l1.36-4.18Z" />
-                  </svg>
-                ))}
-              </div>
+              {member.rating !== undefined ? (
+                <div
+                  className="mt-4 flex items-center justify-center gap-1"
+                  role="img"
+                  aria-label={'Rated ' + member.rating + ' out of 5'}
+                >
+                  {[0, 1, 2, 3, 4].map((i) => (
+                    <svg
+                      key={i}
+                      viewBox="0 0 20 20"
+                      aria-hidden="true"
+                      className={cn('h-4 w-4', i < (member.rating ?? 0) ? 'fill-accent' : 'fill-white/20')}
+                    >
+                      <path d="M9.05 2.93c.3-.92 1.6-.92 1.9 0l1.36 4.18a1 1 0 00.95.69h4.4c.97 0 1.37 1.24.59 1.81l-3.56 2.59a1 1 0 00-.36 1.12l1.36 4.18c.3.92-.75 1.69-1.54 1.12l-3.56-2.59a1 1 0 00-1.18 0l-3.56 2.59c-.78.57-1.83-.2-1.53-1.12l1.36-4.18a1 1 0 00-.37-1.12L1.75 9.61c-.78-.57-.38-1.81.59-1.81h4.4a1 1 0 00.95-.69l1.36-4.18Z" />
+                    </svg>
+                  ))}
+                </div>
+              ) : (
+                <div className="mt-4 hidden h-4 sm:block" aria-hidden="true" />
+              )}
               <p className="mt-3 font-semibold text-white">{member.name}</p>
               <p className="text-sm text-white/80">{member.role}</p>
-              <p className="mt-3 text-sm leading-relaxed text-white/85">{member.quote}</p>
+              {member.quote ? (
+                <p className="mt-3 text-sm leading-relaxed text-white/85">{member.quote}</p>
+              ) : null}
             </div>
           ))}
         </div>

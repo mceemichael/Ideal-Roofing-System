@@ -25,3 +25,8 @@ _folder-upload-map.json
 
 .vercel
 .env*
+.open-next
+.wrangler
+.dev.vars
+studio/.sanity
+studio/dist

@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next'
+import Script from 'next/script'
 import { GoogleTagManager } from '@next/third-parties/google'
 
 import './globals.css'
@@ -102,6 +103,18 @@ export default async function RootLayout({
         <link rel="dns-prefetch" href="https://www.googletagmanager.com" />
       </head>
       <body className="flex min-h-screen flex-col bg-secondary font-sans text-white antialiased">
+        {/* GTM noscript fallback: official snippet, placed right after <body>.
+            One iframe per container. */}
+        {site.analytics.gtmIds.map((id) => (
+          <noscript key={id}>
+            <iframe
+              src={`https://www.googletagmanager.com/ns.html?id=${id}`}
+              height="0"
+              width="0"
+              style={{ display: 'none', visibility: 'hidden' }}
+            />
+          </noscript>
+        ))}
         <a
           href="#content"
           className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-brand focus:px-4 focus:py-2 focus:text-white"
@@ -118,16 +131,29 @@ export default async function RootLayout({
         <Footer reviewRating={reviewRating} reviewCount={reviewCount} />
         <WhatsAppFloat />
 
-        {/* GTM. Same container ID as WordPress, so every tag, trigger and
-            conversion you have configured keeps working untouched. GTM is
-            also what should load AdSense, using the real ca-pub- publisher
-            ID — not Site Kit's ca-host-pub- platform account. Loading
-            adsbygoogle.js with ca-host-pub-2644536267352236 made
-            DoubleClick request /pagead/ads?client=…1:0 and 400, which is
-            the PageSpeed "browser errors were logged" finding. The
+        {/* GTM. The first container is the same ID as WordPress, so every
+            tag, trigger and conversion already configured keeps working
+            untouched. GTM is also what should load AdSense, using the real
+            ca-pub- publisher ID — not Site Kit's ca-host-pub- platform
+            account. Loading adsbygoogle.js with
+            ca-host-pub-2644536267352236 made DoubleClick request
+            /pagead/ads?client=…1:0 and 400, which is the PageSpeed
+            "browser errors were logged" finding. The
             google-adsense-platform-* meta tags above stay; those are the
-            correct place for the host account. */}
+            correct place for the host account.
+            A second container (GTM-WZK2PVVB) was added 2026-11-16. Both
+            share the one window.dataLayer. GoogleTagManager initializes
+            dataLayer once; the second script only loads that container. */}
         <GoogleTagManager gtmId={site.analytics.gtmId} />
+        {site.analytics.gtmIds.slice(1).map((id) => (
+          <Script
+            key={id}
+            id={`_next-gtm-${id.toLowerCase()}`}
+            data-ntpc="GTM"
+            src={`https://www.googletagmanager.com/gtm.js?id=${id}`}
+            strategy="afterInteractive"
+          />
+        ))}
       </body>
     </html>
   )

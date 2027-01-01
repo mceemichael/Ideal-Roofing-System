@@ -3,20 +3,12 @@ import { NextResponse, type NextRequest } from 'next/server'
 /**
  * Handles the URL shapes that cannot be expressed as static redirects in
  * next.config.mjs, because they depend on query strings or need a status code
- * other than 301.
+ * other than 301. Also routes the private staff subdomain
+ * (staff.idealroofingsystem.com) cleanly to /staff/... without affecting public SEO.
  */
 
-/**
- * WordPress endpoints that no longer exist and never will.
- *
- * These get 410 Gone rather than 404 Not Found, deliberately. A 404 tells
- * crawlers "maybe later" and they keep retrying for months; 410 says
- * "permanently gone" and Google drops them from the index far faster.
- *
- * Practical benefit beyond SEO: /wp-login.php and /xmlrpc.php attract constant
- * automated brute-force traffic. Answering instantly at the edge means that
- * traffic never touches a function invocation.
- */
+const STAFF_HOST = 'staff.idealroofingsystem.com'
+
 const GONE_PATHS = [
   '/wp-login.php',
   '/wp-register.php',
@@ -29,16 +21,6 @@ const GONE_PATHS = [
 
 const GONE_PREFIXES = ['/wp-admin', '/wp-content/cache', '/wp-content/mu-plugins']
 
-/**
- * True whenever this request did NOT arrive on the real production hostname —
- * covers ordinary Vercel preview deployments, but also the one-off Vercel
- * quirk where a brand-new project's very first deployment gets auto-promoted
- * to "production" (VERCEL_ENV=production) despite the real custom domain not
- * being attached yet. Checking the actual request host, rather than trusting
- * VERCEL_ENV alone, means this can never accidentally let a *.vercel.app URL
- * get indexed — and it stops applying itself automatically the moment DNS
- * cutover points the real domain here.
- */
 function isNonCanonicalHost(req: NextRequest): boolean {
   const canonical = process.env.NEXT_PUBLIC_SITE_URL
   if (!canonical) return false
@@ -49,8 +31,67 @@ function isNonCanonicalHost(req: NextRequest): boolean {
   }
 }
 
+function isStaffHost(req: NextRequest): boolean {
+  const hostHeader = (req.headers.get('host') || '').split(':')[0].toLowerCase()
+  const urlHost = req.nextUrl.hostname.toLowerCase()
+  return hostHeader === STAFF_HOST || urlHost === STAFF_HOST
+}
+
 export async function middleware(req: NextRequest) {
   const { pathname, searchParams } = req.nextUrl
+  const staffHost = isStaffHost(req)
+  const isStaffPath = pathname === '/staff' || pathname.startsWith('/staff/') || pathname.startsWith('/api/staff')
+
+  const isVerifyPath = pathname === '/verify' || pathname.startsWith('/verify/')
+
+  // ---- Private Staff Subdomain (staff.idealroofingsystem.com) ---------
+  if (staffHost) {
+    // Public invoice verification lives on the main domain only.
+    if (isVerifyPath) {
+      const target = new URL('https://idealroofingsystem.com' + (pathname.endsWith('/') ? pathname : pathname + '/'))
+      return NextResponse.redirect(target, 302)
+    }
+    // Allow robots.txt, Next.js internals, API routes, and explicit /staff/* paths through directly.
+    if (
+      pathname === '/robots.txt' ||
+      pathname.startsWith('/api/staff') ||
+      pathname.startsWith('/_next/') ||
+      pathname === '/staff' ||
+      pathname.startsWith('/staff/')
+    ) {
+      const res = NextResponse.next()
+      res.headers.set('X-Robots-Tag', 'noindex, nofollow')
+      if (pathname !== '/robots.txt') {
+        res.headers.set('Cache-Control', 'private, no-store')
+      }
+      return res
+    }
+
+    // Rewrite root and clean subpaths on staff.idealroofingsystem.com -> /staff/...
+    const rewriteUrl = req.nextUrl.clone()
+    rewriteUrl.pathname = pathname === '/' ? '/staff/' : '/staff' + pathname
+    const res = NextResponse.rewrite(rewriteUrl)
+    res.headers.set('X-Robots-Tag', 'noindex, nofollow')
+    res.headers.set('Cache-Control', 'private, no-store')
+    return res
+  }
+
+  // ---- Private /staff routes accessed directly on apex/preview host ---
+  if (isStaffPath) {
+    const res = NextResponse.next()
+    res.headers.set('X-Robots-Tag', 'noindex, nofollow')
+    res.headers.set('Cache-Control', 'private, no-store')
+    return res
+  }
+
+  // ---- Public invoice verification pages (never indexed or cached) ----
+  if (isVerifyPath) {
+    const res = NextResponse.next()
+    res.headers.set('X-Robots-Tag', 'noindex, nofollow')
+    res.headers.set('Cache-Control', 'private, no-store')
+    return res
+  }
+
   const blockIndexing = isNonCanonicalHost(req)
 
   // ---- 410 Gone --------------------------------------------------------
@@ -69,9 +110,6 @@ export async function middleware(req: NextRequest) {
   }
 
   // ---- Legacy numeric permalinks --------------------------------------
-  // Old shares and some backlinks use /?p=123 or /?page_id=456. WordPress
-  // resolved these to the real post; without this they would land on the
-  // homepage and lose whatever equity they carry.
   const legacyId = searchParams.get('p') || searchParams.get('page_id')
   if (pathname === '/' && legacyId && /^\d+$/.test(legacyId)) {
     try {
@@ -110,9 +148,6 @@ export async function middleware(req: NextRequest) {
   }
 
   // ---- Legacy WordPress search ----------------------------------------
-  // /?s=query was the WordPress search URL, and it is still in browser
-  // histories and bookmarks. Forward it to the real search page WITH the
-  // query intact, so the visitor lands on results rather than a blank page.
   if (pathname === '/' && searchParams.has('s')) {
     const term = searchParams.get('s') || ''
     const target = new URL('/search/', req.url)
@@ -121,8 +156,6 @@ export async function middleware(req: NextRequest) {
   }
 
   // ---- Strip WordPress tracking cruft ---------------------------------
-  // ?replytocom= and ?preview= created endless crawlable duplicates of every
-  // post. Collapsing them to the clean URL protects crawl budget.
   if (searchParams.has('replytocom') || searchParams.has('preview_id')) {
     const clean = req.nextUrl.clone()
     clean.search = ''
@@ -143,6 +176,6 @@ export const config = {
      * matcher tight matters — middleware runs on every matched request and
      * you pay for the invocation.
      */
-    '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|avif|ico|css|js|woff2?)$).*)',
+    '/((?!_next/static|_next/image|favicon.ico|.*\.(?:svg|png|jpg|jpeg|gif|webp|avif|ico|css|js|woff2?)$).*)',
   ],
 }
