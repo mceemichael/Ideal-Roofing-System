@@ -67,12 +67,27 @@ export const redirects = [
   // ---------------------------------------------------------------------
   {
     source: '/price-of-aluminium-roofing-sheets-in-2025/',
-    destination: '/price-of-aluminium-roofing-sheets-in-2026/',
+    destination: '/price-of-aluminium-roofing-sheets/',
+    permanent: true,
+  },
+  {
+    source: '/price-of-aluminium-roofing-sheets-in-2026/',
+    destination: '/price-of-aluminium-roofing-sheets/',
     permanent: true,
   },
   {
     source: '/price-of-stone-coated-gerard-in-lagos-2024/',
-    destination: '/price-of-stone-coated-gerard-in-lagos-2025/',
+    destination: '/price-of-stone-coated-gerard-roof-in-lagos/',
+    permanent: true,
+  },
+  {
+    source: '/price-of-stone-coated-gerard-in-lagos-2025/',
+    destination: '/price-of-stone-coated-gerard-roof-in-lagos/',
+    permanent: true,
+  },
+  {
+    source: '/price-of-stone-coated-gerard-in-lagos-2026/',
+    destination: '/price-of-stone-coated-gerard-roof-in-lagos/',
     permanent: true,
   },
 ]

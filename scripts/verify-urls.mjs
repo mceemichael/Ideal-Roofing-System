@@ -25,8 +25,8 @@ import { writeFileSync } from 'node:fs'
 
 const POSTS = [
   'blogs-and-projects',
-  'price-of-aluminium-roofing-sheets-in-2026',
-  'price-of-stone-coated-gerard-in-lagos-2025',
+  'price-of-aluminium-roofing-sheets',
+  'price-of-stone-coated-gerard-roof-in-lagos',
   'why-is-stone-coated-roofing-cheaper',
   'aluminium-roofing-sheets-types-grades-price',
   'price-of-pvc-rain-gutter-water-collector',

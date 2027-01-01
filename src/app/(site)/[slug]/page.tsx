@@ -893,7 +893,11 @@ function CategoryView({ category, slug }: { category: any; slug: string }) {
         data={graph(organizationSchema(), websiteSchema(), breadcrumbSchema(crumbs))}
       />
 
-      <PageHeader title={category.title} description={category.description} />
+      <PageHeader
+        title={category.title}
+        description={category.description}
+        asHeading={slug === 'stone-coated-pricelist' ? 'h1' : 'h2'}
+      />
 
       <Container className="py-10">
         <Breadcrumbs items={crumbs} />

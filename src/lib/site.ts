@@ -134,7 +134,7 @@ export const mainNav = [
     children: [
       {
         label: 'Best Price of Aluminium Roofing Sheet in Nigeria',
-        href: '/price-of-aluminium-roofing-sheets-in-2026/',
+        href: '/price-of-aluminium-roofing-sheets/',
         // Appends the real current month/year at render time (see
         // `currentMonthYear()` in `@/lib/format`) instead of a hardcoded
         // string, so this never goes stale and never needs a manual edit.
@@ -142,7 +142,7 @@ export const mainNav = [
       },
       {
         label: 'Latest Price of Stone Coated (Gerard) Roof Sheet',
-        href: '/price-of-stone-coated-gerard-in-lagos-2025/',
+        href: '/price-of-stone-coated-gerard-roof-in-lagos/',
         dated: true,
       },
       {
@@ -175,8 +175,8 @@ export const POSTS_PER_PAGE = 10
  * the header brand name stays the site's single H1, matching the old theme.
  */
 export const MONEY_PAGE_SLUGS = new Set([
-  'price-of-aluminium-roofing-sheets-in-2026',
-  'price-of-stone-coated-gerard-in-lagos-2025',
+  'price-of-aluminium-roofing-sheets',
+  'price-of-stone-coated-gerard-roof-in-lagos',
   'price-of-pvc-rain-gutter-water-collector',
   'price-of-alu-zinc-in-lagos',
 ])
@@ -185,7 +185,7 @@ export const MONEY_PAGE_SLUGS = new Set([
  * Pricelists whose photo carousel renders as a design grid instead: one
  * card per design, colour swatches that swap the photo. See @/lib/designs.
  */
-export const DESIGN_GRID_SLUGS = new Set(['price-of-stone-coated-gerard-in-lagos-2025'])
+export const DESIGN_GRID_SLUGS = new Set(['price-of-stone-coated-gerard-roof-in-lagos'])
 
 /**
  * Aluminium and Gerard get a stripped-down table of contents: every entry
@@ -194,8 +194,8 @@ export const DESIGN_GRID_SLUGS = new Set(['price-of-stone-coated-gerard-in-lagos
  * the PVC gutter page keep the full outline.
  */
 export const PRICELIST_ONLY_TOC_SLUGS = new Set([
-  'price-of-aluminium-roofing-sheets-in-2026',
-  'price-of-stone-coated-gerard-in-lagos-2025',
+  'price-of-aluminium-roofing-sheets',
+  'price-of-stone-coated-gerard-roof-in-lagos',
 ])
 
 // Staff testimonials — live homepage's "People Say The Nicest Things" section
@@ -280,8 +280,8 @@ export const NO_HERO_IMAGE_SLUGS = new Set([
   'choosing-the-best-color-for-your-aluminum-roof',
   'stone-coated-vs-metrocopo',
   'nine-factors-to-consider-when-choosing-a-roofing-material',
-  'price-of-aluminium-roofing-sheets-in-2026',
-  'price-of-stone-coated-gerard-in-lagos-2025',
+  'price-of-aluminium-roofing-sheets',
+  'price-of-stone-coated-gerard-roof-in-lagos',
   'the-best-roof-to-use-aluminum-vs-stone-coated-roof',
   'how-to-budget-for-a-2-bedroom-bungalow',
   'price-of-pvc-rain-gutter-water-collector',

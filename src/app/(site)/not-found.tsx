@@ -23,8 +23,8 @@ export default function NotFound() {
 
       <ul className="mx-auto mt-8 flex max-w-md flex-col gap-3">
         {[
-          { label: 'Aluminium roofing sheet prices', href: '/price-of-aluminium-roofing-sheets-in-2026/' },
-          { label: 'Stone coated (Gerard) prices', href: '/price-of-stone-coated-gerard-in-lagos-2025/' },
+          { label: 'Aluminium roofing sheet prices', href: '/price-of-aluminium-roofing-sheets/' },
+          { label: 'Stone coated (Gerard) prices', href: '/price-of-stone-coated-gerard-roof-in-lagos/' },
           { label: 'PVC rain gutter prices', href: '/price-of-pvc-rain-gutter-water-collector/' },
           { label: 'All pricelists', href: '/pricelist/' },
           { label: 'Blog', href: '/blogs-and-projects/' },

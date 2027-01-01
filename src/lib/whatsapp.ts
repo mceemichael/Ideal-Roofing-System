@@ -12,9 +12,9 @@ import { site } from './site'
 export const WHATSAPP_DEFAULT_MESSAGE = 'Hi, I got this number from your website'
 
 const CUSTOM_MESSAGES: Record<string, string> = {
-  'price-of-aluminium-roofing-sheets-in-2026':
+  'price-of-aluminium-roofing-sheets':
     'Hello, how I need the discounted price of aluminium sheets',
-  'price-of-stone-coated-gerard-in-lagos-2025':
+  'price-of-stone-coated-gerard-roof-in-lagos':
     'Hi, what is the discounted price for Stone coated roofing sheets?',
   'aluminium-roofing-sheets-types-grades-price':
     'Can I get the latest price of your aluminium sheets?',

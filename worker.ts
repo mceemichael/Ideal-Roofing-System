@@ -42,7 +42,7 @@ async function serveRange(req: Request, env: Env): Promise<Response> {
 const FRESH_SECS = 300
 const MAX_SECS = 60 * 60 * 24
 // Bump to invalidate every edge-cached page (e.g. after a layout change).
-const EDGE_VERSION = 'v6'
+const EDGE_VERSION = 'v7'
 const TS_HEADER = 'x-edge-cached-at'
 
 function edgeCacheable(req: Request, url: URL): boolean {
@@ -125,7 +125,18 @@ const LEGACY_301: Array<{ test: (p: string) => boolean; to: string }> = [
   },
   {
     test: (p) => /^\/price-of-stone-coated-gerard-in-lagos-2025\/shingle-stonecoat\/?$/.test(p),
-    to: '/price-of-stone-coated-gerard-in-lagos-2025/',
+    to: '/price-of-stone-coated-gerard-roof-in-lagos/',
+  },
+  // Prior-year price URLs. Handled here so the response is a true 301
+  // (Next.js permanent redirects are 308) and lands directly on the
+  // year-free URL, with no chain.
+  {
+    test: (p) => /^\/price-of-stone-coated-gerard-in-lagos-202[456]\/?$/.test(p),
+    to: '/price-of-stone-coated-gerard-roof-in-lagos/',
+  },
+  {
+    test: (p) => /^\/price-of-aluminium-roofing-sheets-in-202[56]\/?$/.test(p),
+    to: '/price-of-aluminium-roofing-sheets/',
   },
   {
     test: (p) =>
