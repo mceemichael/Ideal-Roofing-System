@@ -146,7 +146,7 @@ export const mainNav = [
         dated: true,
       },
       {
-        label: 'Latest Price of Rain Gutter / Water collector | 2026',
+        label: 'Latest Price of Rain Gutter / Water collector | 2027',
         href: '/price-of-pvc-rain-gutter-water-collector/',
         dated: false,
       },
